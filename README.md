@@ -61,14 +61,27 @@ docs/file-map.html  Which files are frontend / backend and what each one does
 ## Setup
 
 ### 1. Firebase project
-1. Create a Firebase project and open **AI Logic** → enable the **Gemini Developer API**.
+
+One person on the team (the Firebase owner) sets up the project once. Everyone else only does the per-phone steps in **Everyone who runs the app** below.
+
+**Firebase owner, once:**
+1. Create a Firebase project and open **AI Logic** → enable the **Gemini Developer API** (the apps use the Developer API backend, not Vertex AI).
 2. Add an **Android app** (`dev.twobrain.purrsense`) and an **iOS app** (`dev.twobrain.purrsense`).
-3. Enable **Authentication → Anonymous**, create a **Firestore** database, and enable **App Check** for both apps.
-4. Deploy the rules and the Remote Config template:
+3. Enable **Authentication → Anonymous**, create a **Firestore** database, and enable **App Check** for both apps. AI Logic calls are rejected without App Check.
+4. Deploy the Firestore rules and the Remote Config template from `firebase/`:
    ```bash
    npm i -g firebase-tools && firebase login && firebase use --add
    firebase deploy --only firestore:rules,remoteconfig
    ```
+5. Add teammates under **Project settings → Users and permissions** so they can open the console.
+6. Share `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) with the team.
+
+**Everyone who runs the app on a phone:**
+1. Put the shared config file in place, as in the Android and iOS steps below.
+2. Run the app once and copy the App Check debug token from logcat or the Xcode console.
+3. Add it in **Firebase console → App Check → Manage debug tokens**, or send it to the Firebase owner. Every device and every fresh install has its own token; until it is added, AI calls fail on that device.
+
+Teammates who only work on docs or research don't need any Firebase setup.
 
 ### 2. Android
 1. Put `google-services.json` in `android/app/`.
