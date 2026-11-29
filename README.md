@@ -68,9 +68,9 @@ One person on the team (the Firebase owner) sets up the project once. Everyone e
 1. Create a Firebase project and open **AI Logic** → enable the **Gemini Developer API** (the apps use the Developer API backend, not Vertex AI).
 2. Add an **Android app** (`dev.twobrain.purrsense`) and an **iOS app** (`dev.twobrain.purrsense`).
 3. Enable **Authentication → Anonymous**, create a **Firestore** database, and enable **App Check** for both apps. AI Logic calls are rejected without App Check.
-4. Deploy the Firestore rules and the Remote Config template from `firebase/`:
+4. Deploy the Firestore rules and the Remote Config template from `firebase/`. The project ID (`purrsense-19ddf`) is already set in `.firebaserc`:
    ```bash
-   npm i -g firebase-tools && firebase login && firebase use --add
+   npm i -g firebase-tools && firebase login
    firebase deploy --only firestore:rules,remoteconfig
    ```
 5. Add teammates under **Project settings → Users and permissions** so they can open the console.
