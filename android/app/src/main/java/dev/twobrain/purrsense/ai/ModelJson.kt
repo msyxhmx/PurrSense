@@ -28,7 +28,11 @@ object ModelJson {
         allowComments = true
     }
 
-    /** Decodes the first JSON object in [text], or null if there is none or it can't be read. */
+    /**
+     * Decodes the first JSON object in [text], or null if there is none or it can't be read.
+     * A grimace score that is present but not a number also gives null, so the caller retries
+     * instead of counting that sign as no pain.
+     */
     inline fun <reified T> decode(text: String?): T? {
         val raw = extractObject(text) ?: return null
         return runCatching {
@@ -74,6 +78,9 @@ object ModelJson {
 
     /** Coerces the fields models most often get wrong into the types the app expects. */
     fun tidy(element: JsonElement, key: String? = null): JsonElement = when {
+        element is JsonObject && key == null && isNoCat(element) ->
+            // No cat: the scores mean nothing, so don't let an odd one make the answer unreadable.
+            JsonObject(element.filterKeys { it != "fgs" }.mapValues { (k, v) -> tidy(v, k) })
         element is JsonObject -> JsonObject(element.mapValues { (k, v) -> tidy(v, k) })
         key in SCORE_KEYS -> score(element)
         key in FLAG_KEYS -> flag(element)
@@ -81,10 +88,20 @@ object ModelJson {
         else -> element
     }
 
-    /** 1.0, "1" and "1.4" all become 1; anything unreadable becomes 0. */
+    private fun isNoCat(obj: JsonObject): Boolean {
+        val cat = obj["cat"] ?: return false
+        return !(flag(cat) as JsonPrimitive).content.toBoolean()
+    }
+
+    /**
+     * 1.0, "1" and "1.4" all become 1. Anything else ("unclear", null, "high", NaN) throws:
+     * reading it as 0 would hide pain, so the whole answer counts as unreadable and is retried.
+     * A missing score still defaults to 0.
+     */
     private fun score(e: JsonElement): JsonElement {
-        val p = e as? JsonPrimitive ?: return JsonPrimitive(0)
-        val n = p.doubleOrNull ?: p.content.trim().toDoubleOrNull() ?: return JsonPrimitive(0)
+        val p = e as? JsonPrimitive
+        val n = p?.takeIf { it !is JsonNull }?.let { it.doubleOrNull ?: it.content.trim().toDoubleOrNull() }
+        if (n == null || !n.isFinite()) throw UnreadableScoreException(e)
         return JsonPrimitive(n.roundToInt())
     }
 
@@ -105,3 +122,6 @@ object ModelJson {
         else -> JsonArray(emptyList())
     }
 }
+
+/** A grimace score the model wrote as something other than a number. */
+class UnreadableScoreException(value: JsonElement) : IllegalArgumentException("Unreadable grimace score: $value")

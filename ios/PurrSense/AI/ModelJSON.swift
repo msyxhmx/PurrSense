@@ -51,13 +51,20 @@ struct UnreadableAnswerError: LocalizedError {
 private let noneWords: Set<String> = ["", "none", "no", "n/a", "na", "null", "[]"]
 
 extension KeyedDecodingContainer {
-    /// 1, 1.0, "1" and "1.4" all read as 1; anything unreadable reads as 0.
-    func lenientScore(_ key: Key) -> Int {
+    /// 1, 1.0, "1" and "1.4" all read as 1, and a missing score reads as 0. Anything else
+    /// ("unclear", null, "high", "nan") throws: reading it as 0 would hide pain, so the whole
+    /// answer counts as unreadable and is retried.
+    func lenientScore(_ key: Key) throws -> Int {
+        guard contains(key) else { return 0 }
         if let i = try? decode(Int.self, forKey: key) { return i }
-        if let d = try? decode(Double.self, forKey: key) { return Int(d.rounded()) }
-        if let s = try? decode(String.self, forKey: key),
-           let d = Double(s.trimmingCharacters(in: .whitespaces)) { return Int(d.rounded()) }
-        return 0
+        var value: Double?
+        if let d = try? decode(Double.self, forKey: key) { value = d }
+        else if let s = try? decode(String.self, forKey: key) { value = Double(s.trimmingCharacters(in: .whitespaces)) }
+        // Int(_:) traps on NaN or infinity, so those count as unreadable too.
+        guard let d = value, d.isFinite else {
+            throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "Unreadable grimace score")
+        }
+        return Int(d.rounded())
     }
 
     /// 0.8 and "0.8" both read as 0.8.

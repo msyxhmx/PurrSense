@@ -40,11 +40,11 @@ struct Grimace: Decodable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         // Lenient: a score written as 1.0 or "1" must not silently become 0 and hide pain.
-        ears = c.lenientScore(.ears)
-        eyes = c.lenientScore(.eyes)
-        muzzle = c.lenientScore(.muzzle)
-        whiskers = c.lenientScore(.whiskers)
-        head = c.lenientScore(.head)
+        ears = try c.lenientScore(.ears)
+        eyes = try c.lenientScore(.eyes)
+        muzzle = try c.lenientScore(.muzzle)
+        whiskers = try c.lenientScore(.whiskers)
+        head = try c.lenientScore(.head)
     }
     enum CodingKeys: String, CodingKey { case ears, eyes, muzzle, whiskers, head }
 }
@@ -103,7 +103,9 @@ struct QuickRead: Decodable {
         appearance = (try? c.decode(String.self, forKey: .appearance)) ?? ""
         mood = Mood.normalize((try? c.decode(String.self, forKey: .mood)) ?? "")
         moodConfidence = c.lenientDouble(.moodConfidence)
-        fgs = (try? c.decode(Grimace.self, forKey: .fgs)) ?? Grimace()
+        // An unreadable score must fail the whole answer (so it is retried), not become all zeros.
+        // With no cat the scores mean nothing, so they are skipped.
+        if cat, c.contains(.fgs) { fgs = try c.decode(Grimace.self, forKey: .fgs) }
         signs = c.lenientList(.signs)
     }
     enum CodingKeys: String, CodingKey {
@@ -133,7 +135,7 @@ struct DeepCheck: Decodable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         urgency = (try? c.decode(String.self, forKey: .urgency)) ?? "monitor"
-        fgs = (try? c.decode(Grimace.self, forKey: .fgs)) ?? Grimace()
+        if c.contains(.fgs) { fgs = try c.decode(Grimace.self, forKey: .fgs) }
         findings = c.lenientList(.findings)
         summary = (try? c.decode(String.self, forKey: .summary)) ?? ""
     }
