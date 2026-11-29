@@ -113,8 +113,13 @@ class CatBrain(private val config: AppConfig) {
         if (cats.isEmpty()) return null
         val enrolled = cats.filter { it.embedding.isNotEmpty() }
         if (embedding != null && enrolled.isNotEmpty()) {
-            val (best, score) = enrolled.map { it to CatEmbedder.cosine(embedding, it.embedding) }
-                .maxBy { it.second }
+            val ranked = enrolled.map { it to CatEmbedder.cosine(embedding, it.embedding) }
+                .sortedByDescending { it.second }
+            val (best, score) = ranked.first()
+            // One line per scan for calibrating cat_id_min_similarity: `adb logcat -s CatId`.
+            Log.i(ID_TAG, ranked.joinToString(
+                prefix = "scores ", postfix = " threshold=${"%.2f".format(config.catIdMinSimilarity)}",
+            ) { (cat, s) -> "${cat.name.replace(Regex("[=,\\s]"), "_")}=${"%.4f".format(s)}" })
             trace += TraceStep("Who (photo match ${"%.2f".format(score)})", Brain.ON_DEVICE, 0)
             if (score >= config.catIdMinSimilarity) return best
             // Every cat has an embedding and none matched well enough: this cat isn't registered.
@@ -187,7 +192,10 @@ class CatBrain(private val config: AppConfig) {
         return Bitmap.createScaledBitmap(this, (width * s).toInt(), (height * s).toInt(), true)
     }
 
-    companion object { private const val TAG = "CatBrain" }
+    companion object {
+        private const val TAG = "CatBrain"
+        private const val ID_TAG = "CatId"
+    }
 }
 
 /** Neither the on-device nor the cloud answer could be read as JSON. */
