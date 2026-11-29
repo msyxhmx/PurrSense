@@ -5,5 +5,11 @@
   },
   "remoteconfig": {
     "template": "firebase/remoteconfig.template.json"
+  },
+  "emulators": {
+    "firestore": {
+      "port": 8080
+    },
+    "singleProjectMode": true
   }
 }
