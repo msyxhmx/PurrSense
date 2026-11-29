@@ -9,10 +9,15 @@ const env = await initializeTestEnvironment({ projectId: "demo-purrsense",
 const alice = env.authenticatedContext("alice").firestore();
 const bob = env.authenticatedContext("bob").firestore();
 const anon = env.unauthenticatedContext().firestore();
+// Documents shaped like the ones the apps write; firestore.rules validates every field.
+const cat = { name: "Mochi", appearance: "grey tabby", embedding: [0.1, 0.2], createdAt: Date.now() };
+const reading = { mood: "positive", moodConfidence: 0.8, grimaceTotal: 1, painScore: 3,
+  grimace: { ears: 1, eyes: 0, muzzle: 0, whiskers: 0, head: 0 }, signs: [], careNote: "",
+  brains: { See: "CLOUD" }, createdAt: Date.now() };
 const t = async (name, p) => { try { await p; console.log("PASS", name); } catch (e) { console.log("FAIL", name, e.message); process.exitCode = 1; } };
-await t("owner adds cat", assertSucceeds(setDoc(doc(alice, "users/alice/cats/c1"), { name: "Mochi", createdAt: 1 })));
-await t("owner adds reading", assertSucceeds(addDoc(collection(alice, "users/alice/cats/c1/readings"), { mood: "positive", createdAt: 2 })));
-await t("owner reading to 'unknown' cat", assertSucceeds(addDoc(collection(alice, "users/alice/cats/unknown/readings"), { createdAt: 3 })));
+await t("owner adds cat", assertSucceeds(setDoc(doc(alice, "users/alice/cats/c1"), cat)));
+await t("owner adds reading", assertSucceeds(addDoc(collection(alice, "users/alice/cats/c1/readings"), reading)));
+await t("owner reading to 'unknown' cat", assertSucceeds(addDoc(collection(alice, "users/alice/cats/unknown/readings"), reading)));
 await t("owner lists cats ordered", assertSucceeds(getDocs(query(collection(alice, "users/alice/cats"), orderBy("createdAt")))));
 await t("owner recent readings", assertSucceeds(getDocs(query(collection(alice, "users/alice/cats/c1/readings"), orderBy("createdAt", "desc"), limit(14)))));
 await t("other user cannot read", assertFails(getDoc(doc(bob, "users/alice/cats/c1"))));
