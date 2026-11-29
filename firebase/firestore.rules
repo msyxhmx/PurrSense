@@ -1,9 +1,83 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Each (anonymous) user can only read/write their own cats and readings.
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+    // Layout (see Repository.kt / Repository.swift):
+    //   users/{uid}/cats/{catId}
+    //   users/{uid}/cats/{catId}/readings/{readingId}   (catId may be "unknown": no cat doc exists)
+    // Photos are never stored, only structured results.
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
     }
+
+    // createdAt is epoch MILLISECONDS stored as a plain number (Long on Android, Double on iOS),
+    // not a Firestore timestamp. Allow up to 1 day of client clock skew into the future.
+    function validCreatedAt(ms) {
+      return ms is number
+        && ms > 0
+        && ms <= request.time.toMillis() + 86400000;
+    }
+
+    // One Feline Grimace Scale action unit: integer 0-2.
+    function validUnit(v) {
+      return v is int && v >= 0 && v <= 2;
+    }
+
+    // Android may save an empty map; iOS always saves all five units.
+    function validGrimace(g) {
+      return g is map
+        && g.keys().hasOnly(['ears', 'eyes', 'muzzle', 'whiskers', 'head'])
+        && validUnit(g.get('ears', 0))
+        && validUnit(g.get('eyes', 0))
+        && validUnit(g.get('muzzle', 0))
+        && validUnit(g.get('whiskers', 0))
+        && validUnit(g.get('head', 0));
+    }
+
+    function validCat(d) {
+      return d.keys().hasAll(['name', 'appearance', 'embedding', 'createdAt'])
+        && d.keys().hasOnly(['name', 'appearance', 'embedding', 'createdAt'])
+        && d.name is string && d.name.size() <= 50
+        && d.appearance is string && d.appearance.size() <= 500
+        // Empty for old cats. Check the real vector length of both platforms and tighten this.
+        && d.embedding is list && d.embedding.size() <= 2048
+        && validCreatedAt(d.createdAt);
+    }
+
+    function validReading(d) {
+      return d.keys().hasAll(['mood', 'moodConfidence', 'grimaceTotal', 'painScore',
+                              'grimace', 'signs', 'careNote', 'brains', 'createdAt'])
+        && d.keys().hasOnly(['mood', 'moodConfidence', 'grimaceTotal', 'painScore',
+                             'grimace', 'signs', 'careNote', 'brains', 'createdAt',
+                             'deepUrgency', 'deepSummary'])
+        && d.mood is string && d.mood.size() <= 20
+        && d.moodConfidence is number && d.moodConfidence >= 0 && d.moodConfidence <= 1
+        && d.grimaceTotal is int && d.grimaceTotal >= 0 && d.grimaceTotal <= 10
+        && d.painScore is int && d.painScore >= 0 && d.painScore <= 10
+        && validGrimace(d.grimace)
+        && d.signs is list && d.signs.size() <= 20
+        && d.careNote is string && d.careNote.size() <= 2000
+        // Android writes explicit nulls, iOS omits the keys when there was no Deep Check.
+        && (d.get('deepUrgency', null) == null
+            || (d.deepUrgency is string && d.deepUrgency.size() <= 20))
+        && (d.get('deepSummary', null) == null
+            || (d.deepSummary is string && d.deepSummary.size() <= 2000))
+        && d.brains is map && d.brains.size() <= 10
+        && validCreatedAt(d.createdAt);
+    }
+
+    match /users/{uid}/cats/{catId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validCat(request.resource.data);
+
+      match /readings/{readingId} {
+        allow read, delete: if isOwner(uid);
+        // Readings are only ever added, never edited.
+        allow create: if isOwner(uid) && validReading(request.resource.data);
+      }
+    }
+
+    // Everything else (including users/{uid} itself) is denied by default.
   }
 }
