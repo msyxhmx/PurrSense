@@ -40,13 +40,27 @@ class ModelJsonTest {
     }
 
     @Test fun `scores written as decimals or strings are rounded, not dropped`() {
-        val text = """{"cat":true,"fgs":{"ears":1.0,"eyes":"2","muzzle":"1.4","whiskers":"high","head":null}}"""
+        val text = """{"cat":true,"fgs":{"ears":1.0,"eyes":"2","muzzle":" 1.4 ","whiskers":0}}"""
         val r = ModelJson.decode<QuickRead>(text)!!
         assertEquals(1, r.fgs.ears)
         assertEquals(2, r.fgs.eyes)
         assertEquals(1, r.fgs.muzzle)
         assertEquals(0, r.fgs.whiskers)
-        assertEquals(0, r.fgs.head)
+        assertEquals(0, r.fgs.head) // missing still defaults to 0
+    }
+
+    @Test fun `a score that is not a number makes the answer unreadable instead of counting as 0`() {
+        for (bad in listOf("\"unclear\"", "\"high\"", "null", "\"NaN\"", "[1]", "{}", "\"\"")) {
+            val text = """{"cat":true,"face_visible":true,"fgs":{"ears":2,"eyes":$bad}}"""
+            assertNull("eyes=$bad", ModelJson.decode<QuickRead>(text))
+        }
+        assertNull(ModelJson.decode<DeepCheck>("""{"urgency":"vet_soon","fgs":{"eyes":"cannot tell"}}"""))
+    }
+
+    @Test fun `odd scores are ignored when there is no cat`() {
+        val r = ModelJson.decode<QuickRead>("""{"cat":false,"face_visible":false,"fgs":{"ears":null,"eyes":"n/a"}}""")!!
+        assertFalse(r.cat)
+        assertEquals(0, r.fgs.total)
     }
 
     @Test fun `yes-no flags written as words are read`() {
