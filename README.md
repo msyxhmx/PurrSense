@@ -47,7 +47,7 @@ All Firebase AI Logic calls are in one file per platform:
 ```
 android/            Kotlin + Jetpack Compose app
 ios/                SwiftUI app (XcodeGen project.yml)
-firebase/           Firestore rules, Remote Config template
+firebase/           Firestore rules (+ rules-test/), Remote Config template
 firebase.json       Firebase CLI config (deploy rules + remote config)
 docs/PROPOSAL.md    Project proposal
 docs/DEVPOST_STORY.md  Devpost "About the project" draft
@@ -63,11 +63,18 @@ docs/file-map.html  Which files are frontend / backend and what each one does
 ### 1. Firebase project
 1. Create a Firebase project and open **AI Logic** → enable the **Gemini Developer API**.
 2. Add an **Android app** (`dev.twobrain.purrsense`) and an **iOS app** (`dev.twobrain.purrsense`).
-3. Enable **Authentication → Anonymous**, create a **Firestore** database, and enable **App Check** for both apps.
-4. Deploy the rules and the Remote Config template:
+3. Enable **Authentication → Sign-in method → Anonymous**.
+4. Create a **Firestore** database (Native mode, **Standard** edition, pick a region near your users; the region can't be changed later). Start in *production mode*: step 6 deploys the real rules.
+5. **App Check:** register both apps (Play Integrity for Android, App Attest for iOS) so you can add debug tokens later. Leave enforcement **off** for Firestore until both debug tokens are added, or every request is rejected.
+6. Deploy the rules and the Remote Config template:
    ```bash
    npm i -g firebase-tools && firebase login && firebase use --add
    firebase deploy --only firestore:rules,remoteconfig
+   ```
+   `firebase use --add` writes `.firebaserc` with your project ID. Commit it so the team deploys to the same project.
+7. Optional: test the Firestore rules locally (needs Java 21+). This starts the emulator and checks that users can only reach their own data:
+   ```bash
+   cd firebase/rules-test && npm install && npm test
    ```
 
 ### 2. Android
