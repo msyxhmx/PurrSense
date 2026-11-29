@@ -18,8 +18,10 @@ enum RemoteConfigService {
         ])
         _ = try? await rc.fetchAndActivate() // offline: defaults / last activated values
         var c = AppConfig()
-        if let s = rc.configValue(forKey: "cloud_quick_model").stringValue, !s.isEmpty { c.cloudQuickModel = s }
-        if let s = rc.configValue(forKey: "cloud_deep_model").stringValue, !s.isEmpty { c.cloudDeepModel = s }
+        let quick = rc.configValue(forKey: "cloud_quick_model").stringValue
+        if !quick.isEmpty { c.cloudQuickModel = quick }
+        let deep = rc.configValue(forKey: "cloud_deep_model").stringValue
+        if !deep.isEmpty { c.cloudDeepModel = deep }
         let t = rc.configValue(forKey: "grimace_alert_threshold").numberValue.intValue
         if (1...10).contains(t) { c.grimaceThreshold = t }
         let o = rc.configValue(forKey: "gemini_pain_offset").numberValue.intValue
