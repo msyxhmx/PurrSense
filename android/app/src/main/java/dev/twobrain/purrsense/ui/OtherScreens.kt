@@ -32,7 +32,7 @@ fun HistoryScreen(state: UiState, vm: MainViewModel) {
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        PageTitle("History")
+        PageTitle("History") { if (state.isSample) SampleNote() }
         when {
             !state.readingsLoaded -> repeat(5) { Skeleton(Modifier.fillMaxWidth(), 76.dp, Tokens.cardRadius) }
             state.everyReading.isEmpty() -> Column(Modifier.card(), horizontalAlignment = Alignment.CenterHorizontally,
@@ -119,7 +119,8 @@ fun SettingsScreen(state: UiState, vm: MainViewModel) {
             SettingRow(Icons.AutoMirrored.Outlined.Rule, Brain.RULES, "Two photos, usual face, owner questions", "Fixed rules, no AI")
             SettingRow(Icons.Outlined.Cloud, Brain.CLOUD, "Deep Check", "Cloud, for a high score or visible signs")
         }
-        Column(Modifier.card(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // In sample mode the on-device steps are canned, so this phone's real Nano status is not shown as if it were.
+        if (!state.isSample) Column(Modifier.card(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Gemini Nano", style = Type.headline)
             Text(when (state.onDevice) {
                 NanoStatus.AVAILABLE -> "Ready on this phone."
@@ -131,6 +132,21 @@ fun SettingsScreen(state: UiState, vm: MainViewModel) {
             if (state.onDevice == NanoStatus.DOWNLOADABLE) PrimaryButton("Download Gemini Nano", icon = Icons.Outlined.Download) { vm.downloadModel() }
             if (state.onDevice == NanoStatus.DOWNLOADING) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tokens.calm)
             state.downloadProblem?.let { Text(it, style = Type.foot.copy(color = Tokens.pain)) }
+        }
+        Column(Modifier.card(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.isSample) {
+                SampleNote()
+                Text(if (state.canLeaveSample) "These cats and readings are made up, and scans play back canned results. Nothing is saved."
+                     else "This build has no Firebase config, so PurrSense runs on made-up cats and canned results. Nothing is saved.",
+                    style = Type.sub.copy(color = Tokens.ink2))
+                Text("The photos are other cats, free to reuse, from Wikimedia Commons.", style = Type.foot)
+                if (state.canLeaveSample) QuietButton("Use my own cats") { vm.useSample(false) }
+            } else {
+                Text("Sample data", style = Type.headline)
+                Text("See the whole app on made-up cats, with canned results. Your own cats are not touched.",
+                    style = Type.sub.copy(color = Tokens.ink2))
+                QuietButton("Try sample data") { vm.useSample(true) }
+            }
         }
         SectionTitle("Privacy")
         Group {

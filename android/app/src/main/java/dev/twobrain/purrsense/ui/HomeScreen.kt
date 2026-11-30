@@ -94,6 +94,7 @@ private fun Header(state: UiState, vm: MainViewModel) {
             Text("PurrSense", style = Type.headline)
             Text(greeting(), style = Type.sub.copy(color = Tokens.ink3), maxLines = 1)
         }
+        if (state.isSample) SampleNote()
         val worry = state.worries.firstOrNull()
         RoundIcon(Icons.Outlined.NotificationsNone, if (worry == null) "No alerts" else "Alert: ${worry.first.name} may be in pain",
             dot = worry != null) {
@@ -228,6 +229,8 @@ private fun StartProblem(text: String, vm: MainViewModel) {
         Text("Not connected", style = Type.headline)
         Text(text, style = Type.body.copy(color = Tokens.ink2))
         PrimaryButton("Try again") { vm.start() }
+        // Judges and anyone without a registered device can still see the whole flow.
+        QuietButton("Try sample data") { vm.useSample(true) }
     }
 }
 

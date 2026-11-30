@@ -187,6 +187,24 @@ fun BrainBadge(brain: Brain, dim: Boolean = false) {
 
 private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
+/** Said wherever made-up data is on screen (iOS `SampleNote`). */
+@Composable
+fun SampleNote() {
+    Box(Modifier.clip(CircleShape).background(Tokens.signTint).padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Text("Sample data", style = Type.footStrong.copy(color = Tokens.sign), maxLines = 1)
+    }
+}
+
+/** The round button at the top of a page, with the sample label on the right when it applies. */
+@Composable
+fun TopBar(sample: Boolean, button: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        button()
+        Spacer(Modifier.weight(1f))
+        if (sample) SampleNote()
+    }
+}
+
 @Composable
 fun Disclaimer() {
     Text("A screening aid, not a diagnosis. If you're worried, call your vet.",

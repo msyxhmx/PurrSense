@@ -86,16 +86,16 @@ object Docs {
  *   users/{uid}/cats/{catId}/readings/{readingId}   (catId "unknown" for unmatched cats)
  * Photos are never uploaded; only the structured results are stored.
  */
-class Repository {
+class Repository : DataStore {
     private val db = Firebase.firestore
     private val auth = Firebase.auth
 
-    suspend fun ensureSignedIn(): String =
+    override suspend fun ensureSignedIn(): String =
         auth.currentUser?.uid ?: auth.signInAnonymously().await().user!!.uid
 
     private fun cats(uid: String) = db.collection("users").document(uid).collection("cats")
 
-    suspend fun listCats(uid: String): List<Cat> =
+    override suspend fun listCats(uid: String): List<Cat> =
         cats(uid).orderBy("createdAt").get().await().documents.map { d ->
             Cat(
                 id = d.id,
@@ -110,7 +110,7 @@ class Repository {
      * Not awaited: Firestore applies writes to its local cache immediately and syncs when online,
      * so registering a cat and saving readings also work offline.
      */
-    fun addCat(uid: String, name: String, appearance: String, embedding: List<Float>): Cat {
+    override fun addCat(uid: String, name: String, appearance: String, embedding: List<Float>): Cat {
         val doc = cats(uid).document()
         val data = Docs.cat(name, appearance, embedding, System.currentTimeMillis())
         doc.set(data)
@@ -118,13 +118,13 @@ class Repository {
     }
 
     /** The new reading's id, which its photo is kept under on this phone. */
-    fun saveReading(uid: String, analysis: Analysis): String {
+    override fun saveReading(uid: String, analysis: Analysis): String {
         val ref = cats(uid).document(analysis.matchedCat?.id ?: Limits.UNKNOWN_CAT).collection("readings").document()
         ref.set(Docs.reading(analysis, System.currentTimeMillis())) // not awaited, see addCat
         return ref.id
     }
 
-    suspend fun recentReadings(uid: String, catId: String, limit: Long = 60): List<Reading> =
+    override suspend fun recentReadings(uid: String, catId: String, limit: Long): List<Reading> =
         cats(uid).document(catId).collection("readings")
             .orderBy("createdAt", Query.Direction.DESCENDING).limit(limit)
             .get().await().documents.map { d ->

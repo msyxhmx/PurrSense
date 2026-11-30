@@ -7,11 +7,19 @@ import android.util.LruCache
 import java.io.File
 
 /** Cat photos, stored on this phone only: never in the cloud, and not in Firestore. */
-class PhotoStore(context: Context) {
+class PhotoStore(private val context: Context) {
     private val folder = File(context.filesDir, "cat-photos").apply { mkdirs() }
     private val cache = LruCache<String, Bitmap>(24)
+    /** In sample mode nothing is written: sample photos come from assets and are gone at the next start. */
+    var sample = false
+        set(v) { field = v; cache.evictAll() }
 
-    fun photo(catId: String): Bitmap? = load("$catId.jpg")
+    fun photo(catId: String): Bitmap? = load("$catId.jpg") ?: if (sample) asset("samples/sample-$catId.jpg") else null
+
+    /** A bundled photo, for sample mode. */
+    fun asset(path: String): Bitmap? = cache.get(path) ?: runCatching {
+        context.assets.open(path).use { BitmapFactory.decodeStream(it) }
+    }.getOrNull()?.also { cache.put(path, it) }
     fun save(photo: Bitmap, catId: String) = keep(photo, "$catId.jpg")
 
     /** The photo a reading was made from. */
@@ -20,6 +28,7 @@ class PhotoStore(context: Context) {
 
     private fun load(name: String): Bitmap? {
         cache.get(name)?.let { return it }
+        if (sample) return null
         val f = File(folder, name)
         if (!f.exists()) return null
         return BitmapFactory.decodeFile(f.path)?.also { cache.put(name, it) }
@@ -28,6 +37,7 @@ class PhotoStore(context: Context) {
     private fun keep(photo: Bitmap, name: String) {
         val small = photo.scaled(1024)
         cache.put(name, small)
+        if (sample) return
         runCatching { File(folder, name).outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 80, it) } }
     }
 }

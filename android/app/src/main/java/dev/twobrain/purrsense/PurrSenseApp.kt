@@ -1,18 +1,21 @@
 package dev.twobrain.purrsense
 
 import android.app.Application
-import com.google.firebase.Firebase
-import com.google.firebase.appcheck.appCheck
-import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
-import com.google.firebase.initialize
+import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.FirebaseAppCheck
 
 class PurrSenseApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        Firebase.initialize(context = this)
-        // Firebase AI Logic requires App Check. Debug provider is accepted for the hackathon:
-        // copy the debug secret from logcat into Firebase console > App Check > Manage debug tokens.
-        // For production, switch to PlayIntegrityAppCheckProviderFactory.
-        Firebase.appCheck.installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance())
+        // Null when the build has no google-services.json: the app then runs on sample data.
+        val app = FirebaseApp.initializeApp(this)
+        AppMode.firebaseReady = app != null
+        // Firebase AI Logic requires App Check: debug provider in debug builds, Play Integrity in release.
+        if (app != null) FirebaseAppCheck.getInstance().installAppCheckProviderFactory(appCheckFactory())
     }
+}
+
+/** Whether Firebase can start. Without it, PurrSense shows sample cats and canned results. */
+object AppMode {
+    @Volatile var firebaseReady = false
 }

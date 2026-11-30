@@ -36,10 +36,15 @@ fun ScanTab(state: UiState, vm: MainViewModel) {
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        PageTitle("Scan your cat")
+        PageTitle("Scan your cat") { if (state.isSample) SampleNote() }
         PhotoGuide()
-        PrimaryButton("Take a photo", enabled = state.ready, icon = Icons.Outlined.PhotoCamera) { photos.take(vm::scan) }
-        QuietButton("Choose a photo", enabled = state.ready, icon = Icons.Outlined.PhotoLibrary) { photos.pick(vm::scan) }
+        if (state.isSample) {
+            // No photo picker here: a made-up result must never look like a reading of a real photo.
+            PrimaryButton("Try a sample scan", enabled = state.ready, icon = Icons.Outlined.CenterFocusWeak) { vm.sampleScan() }
+        } else {
+            PrimaryButton("Take a photo", enabled = state.ready, icon = Icons.Outlined.PhotoCamera) { photos.take(vm::scan) }
+            QuietButton("Choose a photo", enabled = state.ready, icon = Icons.Outlined.PhotoLibrary) { photos.pick(vm::scan) }
+        }
     }
 }
 
@@ -82,7 +87,7 @@ fun ScanFlow(state: UiState, vm: MainViewModel) {
         when (val p = state.phase) {
             ScanPhase.Reading -> ScanProgress(state, vm)
             is ScanPhase.NeedSecond -> SecondPhotoScreen(p, state, vm)
-            is ScanPhase.Asking -> AskOwnerScreen(p.questions, p.name, vm)
+            is ScanPhase.Asking -> AskOwnerScreen(p.questions, p.name, vm, state.isSample)
             is ScanPhase.Done -> ResultScreen(p.analysis, state, vm)
             is ScanPhase.NotScoredPhase -> NotScoredScreen(p.why, p.signs, state, vm)
             is ScanPhase.Failed -> ScanFailed(p.why, state, vm)
@@ -107,7 +112,8 @@ private fun ScanProgress(state: UiState, vm: MainViewModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CloseButton(vm::closeScan)
             Spacer(Modifier.width(12.dp))
-            Text("Reading the photo", style = Type.page)
+            Text("Reading the photo", style = Type.page, modifier = Modifier.weight(1f))
+            if (state.isSample) SampleNote()
         }
         state.photo?.let {
             TopPhoto(it, Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(Tokens.sheetRadius)).background(Tokens.stone))
@@ -160,7 +166,7 @@ private fun SecondPhotoScreen(p: ScanPhase.NeedSecond, state: UiState, vm: MainV
     SheetPage(
         color = Tokens.peach,
         hero = { state.photo?.let { TopPhoto(it, Modifier.fillMaxSize()) } },
-        topBar = { CloseButton(vm::closeScan) },
+        topBar = { TopBar(state.isSample) { CloseButton(vm::closeScan) } },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("One more photo", style = Type.page)
@@ -184,8 +190,12 @@ private fun SecondPhotoScreen(p: ScanPhase.NeedSecond, state: UiState, vm: MainV
             Fact(Icons.Outlined.Visibility, "Wait until both eyes look at you", outlined = true)
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton("Take a photo", icon = Icons.Outlined.PhotoCamera) { photos.take(vm::secondPhoto) }
-            QuietButton("Choose a photo", icon = Icons.Outlined.PhotoLibrary) { photos.pick(vm::secondPhoto) }
+            if (state.isSample) {
+                PrimaryButton("Try a sample photo", icon = Icons.Outlined.Image) { vm.sampleSecond() }
+            } else {
+                PrimaryButton("Take a photo", icon = Icons.Outlined.PhotoCamera) { photos.take(vm::secondPhoto) }
+                QuietButton("Choose a photo", icon = Icons.Outlined.PhotoLibrary) { photos.pick(vm::secondPhoto) }
+            }
             TextButton(onClick = vm::skipSecond, modifier = Modifier.fillMaxWidth()) {
                 Text("I can't right now", style = Type.headline.copy(color = Tokens.ink2))
             }
@@ -197,7 +207,7 @@ private fun SecondPhotoScreen(p: ScanPhase.NeedSecond, state: UiState, vm: MainV
 /** A few yes-or-no questions when the photo looks like a sick cat. An older photo needs no more answers. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AskOwnerScreen(questions: List<OwnerQuestion>, name: String, vm: MainViewModel) {
+private fun AskOwnerScreen(questions: List<OwnerQuestion>, name: String, vm: MainViewModel, sample: Boolean) {
     var answers by remember { mutableStateOf(mapOf<OwnerQuestion, OwnerAnswer>()) }
     val older = answers[OwnerQuestion.NOW] == OwnerAnswer.NO
     val shown = if (older) listOf(OwnerQuestion.NOW) else questions
@@ -209,7 +219,7 @@ private fun AskOwnerScreen(questions: List<OwnerQuestion>, name: String, vm: Mai
             Modifier.weight(1f).statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CloseButton(vm::closeScan)
+            TopBar(sample) { CloseButton(vm::closeScan) }
             Text("How is $name?", style = Type.page)
             Text("The photo shows something to check. A few quick answers tell you how soon to see a vet.",
                 style = Type.headline.copy(color = Tokens.ink2, fontWeight = FontWeight.Normal))
@@ -269,8 +279,11 @@ private fun NotScoredScreen(why: NotScored, signs: List<String>, state: UiState,
             state.photo?.let { TopPhoto(it, Modifier.fillMaxSize()) }
                 ?: Mascot(Modifier.align(Alignment.BottomCenter).size(240.dp).padding(bottom = 40.dp))
         },
-        topBar = { CloseButton(vm::closeScan) },
-        foot = { PrimaryButton("Choose another photo") { photos.pick(vm::scan) } },
+        topBar = { TopBar(state.isSample) { CloseButton(vm::closeScan) } },
+        foot = {
+            if (state.isSample) PrimaryButton("Try a sample scan") { vm.sampleScan() }
+            else PrimaryButton("Choose another photo") { photos.pick(vm::scan) }
+        },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Not scored", style = Type.page)
@@ -295,12 +308,13 @@ private fun NotScoredScreen(why: NotScored, signs: List<String>, state: UiState,
 private fun ScanFailed(why: String, state: UiState, vm: MainViewModel) {
     val photos = LocalPhotos.current
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        CloseButton(vm::closeScan)
+        TopBar(state.isSample) { CloseButton(vm::closeScan) }
         Spacer(Modifier.weight(1f))
         Mascot(Modifier.size(168.dp).align(Alignment.CenterHorizontally))
         Text(why, style = Type.lead.copy(fontWeight = FontWeight.Medium), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.weight(1f))
         if (state.photo != null) PrimaryButton("Try this photo again") { vm.scanAgain() }
-        QuietButton("Choose another photo") { photos.pick(vm::scan) }
+        if (state.isSample) QuietButton("Try a sample scan") { vm.sampleScan() }
+        else QuietButton("Choose another photo") { photos.pick(vm::scan) }
     }
 }

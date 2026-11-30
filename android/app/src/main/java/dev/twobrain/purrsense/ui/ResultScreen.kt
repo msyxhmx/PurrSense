@@ -43,7 +43,7 @@ fun ResultScreen(a: Analysis, state: UiState, vm: MainViewModel) {
     SheetPage(
         color = v.pastel,
         hero = { state.photo?.let { TopPhoto(it, Modifier.fillMaxSize()) } },
-        topBar = { CloseButton(vm::closeScan) },
+        topBar = { TopBar(state.isSample) { CloseButton(vm::closeScan) } },
         foot = { PrimaryButton("Done") { vm.closeScan() } },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

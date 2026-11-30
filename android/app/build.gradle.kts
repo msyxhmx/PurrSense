@@ -3,8 +3,19 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
-    id("com.google.gms.google-services")
 }
+
+// Without google-services.json the app still builds and runs in sample mode (see AppMode).
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
+/**
+ * Release signing from a local keystore that is never committed. Pass the four values as Gradle
+ * properties (~/.gradle/gradle.properties or -P) or environment variables:
+ *   PURRSENSE_KEYSTORE, PURRSENSE_KEYSTORE_PASSWORD, PURRSENSE_KEY_ALIAS, PURRSENSE_KEY_PASSWORD
+ * Without them, assembleRelease still builds, unsigned.
+ */
+fun secret(name: String): String? = (findProperty(name) as String?) ?: System.getenv(name)
+val releaseKeystore = secret("PURRSENSE_KEYSTORE")
 
 android {
     namespace = "dev.twobrain.purrsense"
@@ -18,9 +29,19 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) create("release") {
+            storeFile = file(releaseKeystore)
+            storePassword = secret("PURRSENSE_KEYSTORE_PASSWORD")
+            keyAlias = secret("PURRSENSE_KEY_ALIAS")
+            keyPassword = secret("PURRSENSE_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
@@ -29,6 +50,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     androidResources {
         // MediaPipe memory-maps the model from assets, which needs it stored uncompressed.
@@ -50,13 +72,15 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-config")
     implementation("com.google.firebase:firebase-appcheck")
+    // App Check provider by build type (src/debug and src/release AppCheckSetup.kt):
+    // debug builds use debug tokens, release builds use Play Integrity.
+    debugImplementation("com.google.firebase:firebase-appcheck-debug")
+    releaseImplementation("com.google.firebase:firebase-appcheck-playintegrity")
 
     // Firebase AI Logic + hybrid on-device (Gemini Nano via ML Kit Prompt API).
     // firebase-ai-ondevice is NOT in the BoM; versions per firebase.google.com/docs/ai-logic/hybrid/android
     implementation("com.google.firebase:firebase-ai")
     implementation("com.google.firebase:firebase-ai-ondevice:16.0.0-beta08")
-    // Debug App Check provider (debug tokens are accepted for the hackathon)
-    implementation("com.google.firebase:firebase-appcheck-debug")
 
     // On-device image embeddings for recognising which cat is in the photo (model in assets/).
     implementation("com.google.mediapipe:tasks-vision:0.10.35")

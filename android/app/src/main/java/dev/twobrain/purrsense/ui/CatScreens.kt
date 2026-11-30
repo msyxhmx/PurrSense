@@ -46,7 +46,7 @@ fun CatDetailScreen(catId: String, state: UiState, vm: MainViewModel) {
         color = color,
         heroHeight = 320.dp,
         hero = { CatPanel(cat, color, vm, state.worried(cat), Modifier.fillMaxSize().padding(bottom = Tokens.sheetRadius)) },
-        topBar = { BackButton(vm::back) },
+        topBar = { TopBar(state.isSample) { BackButton(vm::back) } },
         foot = { PrimaryButton("Scan ${cat.name}", icon = Icons.Outlined.CenterFocusWeak) { vm.back(); vm.selectTab(Tab.SCAN) } },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -266,7 +266,7 @@ fun ReadingScreen(r: Reading, state: UiState, vm: MainViewModel) {
             else CatPanel(cat, if (r.notScored == null) v.pastel else Tokens.stone, vm, v == Verdict.PAIN,
                 Modifier.fillMaxSize().padding(top = 40.dp, bottom = Tokens.sheetRadius))
         },
-        topBar = { BackButton(vm::back) },
+        topBar = { TopBar(state.isSample) { BackButton(vm::back) } },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {

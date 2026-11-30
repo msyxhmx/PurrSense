@@ -18,6 +18,7 @@ import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import dev.twobrain.purrsense.data.AppConfig
 import dev.twobrain.purrsense.data.Brain
+import dev.twobrain.purrsense.data.BrainService
 import dev.twobrain.purrsense.data.Cat
 import dev.twobrain.purrsense.data.DeepCheck
 import dev.twobrain.purrsense.data.IdMatch
@@ -40,7 +41,7 @@ import kotlinx.coroutines.flow.map
  * - [deep]: cloud-only Gemini, used for the Deep Check escalation when the grimace score crosses
  *   the Remote Config threshold or visible health signs are reported.
  */
-class CatBrain(private val config: AppConfig) {
+class CatBrain(private val config: AppConfig) : BrainService {
 
     private val ai = Firebase.ai(backend = GenerativeBackend.googleAI())
 
@@ -73,7 +74,7 @@ class CatBrain(private val config: AppConfig) {
      * Gemini Nano status through the hybrid model's own on-device extension (the static
      * FirebaseAIOnDevice.checkStatus() is deprecated, and its result had no readable toString()).
      */
-    suspend fun onDeviceStatus(): NanoStatus = runCatching {
+    override suspend fun onDeviceStatus(): NanoStatus = runCatching {
         when (hybrid.onDeviceExtension?.checkStatus()) {
             OnDeviceModelStatus.AVAILABLE -> NanoStatus.AVAILABLE
             OnDeviceModelStatus.DOWNLOADABLE -> NanoStatus.DOWNLOADABLE
@@ -83,7 +84,7 @@ class CatBrain(private val config: AppConfig) {
     }.getOrElse { Log.w(TAG, "On-device status failed: ${it.message}"); NanoStatus.UNAVAILABLE }
 
     /** The SDK never auto-downloads Gemini Nano; the user can start it from Settings. */
-    fun downloadOnDeviceModel(): Flow<NanoStatus> =
+    override fun downloadOnDeviceModel(): Flow<NanoStatus> =
         (hybrid.onDeviceExtension?.download() ?: flowOf()).map { s ->
             when (s) {
                 is DownloadStatus.DownloadCompleted -> NanoStatus.AVAILABLE
@@ -95,7 +96,7 @@ class CatBrain(private val config: AppConfig) {
     // ---------------------------------------------------------------- pipeline steps
 
     /** Step 1 "See": mood + Feline Grimace Scale from one photo. On-device first. */
-    suspend fun quickRead(photo: Bitmap, trace: MutableList<TraceStep>): QuickRead {
+    override suspend fun quickRead(photo: Bitmap, trace: MutableList<TraceStep>): QuickRead {
         val small = photo.scaledTo(768)
         val prompt = content {
             image(small) // on-device supports exactly one in-memory Bitmap
@@ -124,7 +125,7 @@ class CatBrain(private val config: AppConfig) {
      * text descriptions identify cats about 54% of the time versus 85-89% for image embeddings.
      * Cats registered before photo matching have no embedding and fall back to text matching.
      */
-    suspend fun identify(
+    override suspend fun identify(
         embedding: List<Float>?,
         observed: String,
         cats: List<Cat>,
@@ -161,7 +162,7 @@ class CatBrain(private val config: AppConfig) {
      * Step 3 "Care": a short note, on-device first. Two tries at one that passes [NoteCheck]; then,
      * or with no model at all, the facts themselves (a fixed rule). What to do is never left to the model.
      */
-    suspend fun careNote(name: String, read: QuickRead, trace: MutableList<TraceStep>): String {
+    override suspend fun careNote(name: String, read: QuickRead, trace: MutableList<TraceStep>): String {
         val prompt = Prompts.careNote(name, read)
         val high = read.fgs.painScore(config.painOffset) >= config.grimaceThreshold
         repeat(2) {
@@ -184,11 +185,11 @@ class CatBrain(private val config: AppConfig) {
      * Rule-based escalation decision: no model involved, fully explainable. Uses the corrected
      * pain score (raw total + Remote Config offset), because Gemini under-scores FGS pain.
      */
-    fun needsDeepCheck(read: QuickRead): Boolean =
+    override fun needsDeepCheck(read: QuickRead): Boolean =
         needsDeepCheck(read, config.grimaceThreshold, config.painOffset)
 
     /** Step 4 "Deep Check": larger cloud model, higher-resolution image. */
-    suspend fun deepCheck(photo: Bitmap, trace: MutableList<TraceStep>): DeepCheck? {
+    override suspend fun deepCheck(photo: Bitmap, trace: MutableList<TraceStep>): DeepCheck? {
         val prompt = content {
             image(photo.scaledTo(1280))
             text(Prompts.DEEP_CHECK)
@@ -199,7 +200,7 @@ class CatBrain(private val config: AppConfig) {
     }
 
     /** Weekly trend from stored readings: text only, on-device first, works offline. */
-    suspend fun trend(name: String, lines: List<String>): Pair<String, Brain> {
+    override suspend fun trend(name: String, lines: List<String>): Pair<String, Brain> {
         val response = hybrid.generateContent(Prompts.trend(name, lines))
         val note = response.text?.trim().orEmpty()
         // Nothing made up: without a summary that passes, the scores speak for themselves.

@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.twobrain.purrsense.AppMode
 import dev.twobrain.purrsense.ai.CatBrain
 import dev.twobrain.purrsense.ai.CatEmbedder
 import dev.twobrain.purrsense.ai.NanoStatus
@@ -27,6 +28,10 @@ import dev.twobrain.purrsense.data.PhotoStore
 import dev.twobrain.purrsense.data.Reading
 import dev.twobrain.purrsense.data.RemoteConfigService
 import dev.twobrain.purrsense.data.Repository
+import dev.twobrain.purrsense.data.BrainService
+import dev.twobrain.purrsense.data.DataStore
+import dev.twobrain.purrsense.data.SampleBrain
+import dev.twobrain.purrsense.data.SampleStore
 import dev.twobrain.purrsense.data.TraceStep
 import dev.twobrain.purrsense.data.Triage
 import dev.twobrain.purrsense.data.UsualFace
@@ -115,6 +120,10 @@ data class UiState(
     val draft: CatDraft? = null,
     /** Bumped when a usual face changes, so screens read it again. */
     val usualVersion: Int = 0,
+    /** Made-up cats and canned results, said on every screen. */
+    val isSample: Boolean = false,
+    /** Whether real Firebase can be used (google-services.json was in the build). */
+    val canLeaveSample: Boolean = true,
 ) {
     fun cat(id: String) = cats.firstOrNull { it.id == id }
     /** The readings that count: the others stay in the list, without a number. */
@@ -133,10 +142,13 @@ data class UiState(
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
-    private val repo = Repository()
+    private lateinit var repo: DataStore
     val photos = PhotoStore(app)
-    val phone = PhoneStore(app.getSharedPreferences("purrsense", Context.MODE_PRIVATE))
-    private lateinit var brain: CatBrain
+    var phone = PhoneStore(app.getSharedPreferences("purrsense", Context.MODE_PRIVATE))
+        private set
+    private lateinit var brain: BrainService
+    /** The user picked "Try sample data". Without Firebase the app is always in sample mode. */
+    private var sampleChosen = false
     /** Null if the embedding model failed to load: identification then falls back to text. */
     private var embedder: CatEmbedder? = null
     private var config = AppConfig()
@@ -157,13 +169,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init { start() }
 
     fun start() = viewModelScope.launch {
-        _state.update { it.copy(startProblem = null) }
+        val sample = sampleChosen || !AppMode.firebaseReady
+        scanJob?.cancel()
+        first = null
+        _state.value = UiState(isSample = sample, canLeaveSample = AppMode.firebaseReady, tab = _state.value.tab)
+        photos.sample = sample
         runCatching {
-            config = RemoteConfigService.load()
-            brain = CatBrain(config)
-            embedder = runCatching { CatEmbedder(getApplication()) }
-                .onFailure { Log.w(TAG, "Embedder unavailable: ${it.message}") }
-                .getOrNull()
+            if (sample) {
+                config = AppConfig()
+                brain = SampleBrain(config)
+                repo = SampleStore()
+                embedder = null
+                // Usual faces and answers given on sample cats never mix with real ones.
+                val prefs = getApplication<Application>().getSharedPreferences("purrsense-sample", Context.MODE_PRIVATE)
+                prefs.edit().clear().apply()
+                phone = PhoneStore(prefs)
+            } else {
+                config = RemoteConfigService.load()
+                brain = CatBrain(config)
+                repo = Repository()
+                phone = PhoneStore(getApplication<Application>().getSharedPreferences("purrsense", Context.MODE_PRIVATE))
+                embedder = runCatching { CatEmbedder(getApplication()) }
+                    .onFailure { Log.w(TAG, "Embedder unavailable: ${it.message}") }
+                    .getOrNull()
+            }
             uid = repo.ensureSignedIn()
             val cats = repo.listCats(uid)
             _state.update { it.copy(ready = true, cats = cats, threshold = config.grimaceThreshold) }
@@ -188,6 +217,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh() = viewModelScope.launch { loadReadings() }
+
+    /** "Try sample data": the whole app on made-up cats, with no Firebase and no device registration. */
+    fun useSample(on: Boolean) {
+        sampleChosen = on
+        _state.update { it.copy(pages = emptyList()) }
+        start()
+    }
+
+    /** A sample scan needs no photo: it uses the bundled photo of the next scripted cat. */
+    fun sampleScan() {
+        val b = brain as? SampleBrain ?: return
+        photos.asset(b.upcoming.photo)?.let { scan(it) }
+    }
+
+    /** The sample's second photo is the same scan again. */
+    fun sampleSecond() {
+        val b = brain as? SampleBrain ?: return
+        b.next = (b.next - 1).coerceAtLeast(0)
+        photos.asset(b.upcoming.photo)?.let { secondPhoto(it) }
+    }
 
     // ---------------------------------------------------------------- navigation
 
@@ -218,7 +267,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The photo that has to agree with the first one. */
     fun secondPhoto(photo: Bitmap) {
         val f = first ?: return scan(photo)
-        if (PhotoPrint.same(f.print, PhotoPrint.of(photo))) {
+        if (!_state.value.isSample && PhotoPrint.same(f.print, PhotoPrint.of(photo))) {
             return askAgain(f, "That's the same photo. Take a new one.")
         }
         begin(photo)
@@ -420,6 +469,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(draft = CatDraft(photo)) }
         draftJob?.cancel()
         draftJob = viewModelScope.launch {
+            if (_state.value.isSample) { // nothing is read, so nothing is filled in
+                kotlinx.coroutines.delay(800)
+                _state.update { s -> s.copy(draft = s.draft?.copy(looking = false)) }
+                return@launch
+            }
             var appearance = ""
             var embedding = emptyList<Float>()
             var problem: String? = null
