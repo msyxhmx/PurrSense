@@ -1,0 +1,45 @@
+/* PurrSense · Light */
+:root {
+  --color-accent: #CA4A17;
+  --color-calm: #2F6B4F;
+  --color-calmtint: #DDEBE2;
+  --color-ink: #1C181C;
+  --color-ink2: #4E484E;
+  --color-ink3: #6B656C;
+  --color-line: #E9E6EC;
+  --color-linestrong: #CFCAD4;
+  --color-page: #F6F5F8;
+  --color-pain: #A8231C;
+  --color-paintint: #FADEDB;
+  --color-paper: #FFFFFF;
+  --color-pastel-lilac: #D4CCF0;
+  --color-pastel-peach: #F6DFBE;
+  --color-pastel-pink: #EBB9C3;
+  --color-pastel-sage: #D2E0CA;
+  --color-pastel-sky: #C9DEEC;
+  --color-pastel-stone: #E5DCD5;
+  --color-sign: #7A5200;
+  --color-signtint: #FAEBCB;
+  --color-skeleton: #E4E1E8;
+  --color-sunk: #EBE9EF;
+  --color-surface: #F5F4F8;
+  --radius-card: 20px;
+  --radius-chip: 8px;
+  --radius-hero: 24px;
+  --radius-pill: 999px;
+  --radius-sheet: 32px;
+  --radius-tile: 12px;
+  --size-column: 720px;
+  --size-control: 56px;
+  --size-desktopcolumn: 1200px;
+  --size-roundicon: 48px;
+  --size-touch: 44px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-4: 4px;
+  --space-48: 48px;
+  --space-8: 8px;
+}
