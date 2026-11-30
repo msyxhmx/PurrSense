@@ -11,7 +11,7 @@ enum RemoteConfigService {
         rc.configSettings = settings
         rc.setDefaults([
             "cloud_quick_model": "gemini-3.5-flash-lite" as NSString,
-            "cloud_deep_model": "gemini-3.8-flash" as NSString,
+            "cloud_deep_model": "gemini-3.5-flash-lite" as NSString,
             "grimace_alert_threshold": 4 as NSNumber, // published FGS analgesia threshold: 4/10
             "gemini_pain_offset": 0 as NSNumber,      // was 2; healthy cats over-alerted (see AppConfig.painOffset)
             "cat_id_min_similarity": 0.6 as NSNumber, // placeholder: calibrate on look-alike cats
