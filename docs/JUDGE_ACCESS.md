@@ -28,12 +28,12 @@ From the official rules at https://firebasehybridaihackathon.devpost.com/rules (
 |---|---|---|---|---|
 | **Web** | A hosted site with reCAPTCHA Enterprise (not v3). The rules call a hosted project "highly encouraged". | $0 | 30–60 min | Yes. Deploy to Firebase Hosting and finish App Check registration before 2:00 PM PT. |
 | **Android** | A sideloaded release APK with Play Integrity set to "outside Google Play / device integrity" | $0 | about 1–2 h, including a test on a real phone | Yes. Only worth shipping if it passes the real-phone test (see 4.3). |
-| **iOS** | The demo video, sample mode, and the code (debug provider) for judges who build from source. No paid Apple account. | $0 | none beyond the sample-mode toggle | The toggle must be committed before the deadline. |
+| **iOS** | The demo video (design and flow in sample mode), sample mode, and the code (debug provider) for judges who build from source. Paid Apple account: **open decision, deferred by Ilham**. | $0 | none beyond the sample-mode toggle | The toggle must be committed before the deadline. |
 
 **Overall recommendation.**
 
-1. **Before 2:00 PM PT today:** do Web and Android (both free), each only if it is live and tested before the deadline. Make sure the demo video shows real AI calls, since judges may judge from the text, images and video alone.
-2. **iOS:** no paid Apple account. Judge it through the video, sample mode, and a debug-provider build from source. A TestFlight link after the deadline would be a change to the submission, which section 7 of the rules forbids. App Attest is an optional note for the future (section 4.2).
+1. **Before 2:00 PM PT today:** do Web and Android (both free), each only if it is live and tested before the deadline. The demo video carries the submission, since judges may judge from the text, images and video alone. The iOS part of the video shows the design and flow in sample mode, not real AI runs.
+2. **iOS:** judge it through the video (design and flow in sample mode), sample mode, and a debug-provider build from source. The paid Apple account and App Attest are an **open decision, deferred by Ilham** (section 4.2). A TestFlight link after the deadline would be a change to the submission, which section 7 of the rules forbids. App Attest is an optional note for the future (section 4.2).
 3. **Don't give any judge a debug token** (section 3).
 4. **Freeze everything at 2:00 PM PT:** repo commits, form text, testing instructions, links. Put the final APK link (for example a GitHub Release) and the hosted URL in the testing instructions now.
 
@@ -98,13 +98,13 @@ Cost: **$0.** Judge traffic is tiny against 10,000 per month. One assessment is 
 
 ---
 
-### 4.2 iOS: video, sample mode and a source build (no paid Apple account)
+### 4.2 iOS: video, sample mode and a source build (Apple account: open decision)
 
-**Recommendation: do not pay for an Apple Developer account for this submission.** App Attest through a TestFlight public link cannot work under the contest rules. It needs paid enrollment (Apple gives no timing, forum reports run from about 2 days to 2+ weeks), then Beta App Review, then a build that uses App Attest. All of that would land after the 2:00 PM PT deadline. Per rules section 7, the testing instructions cannot be edited after the deadline and commits pushed after it "will not be evaluated". The final submission can't depend on any of it.
+**Open decision, deferred by Ilham: whether to pay for an Apple Developer account and use App Attest.** It is not a "no". The facts for deciding later: App Attest through a TestFlight public link ($99 per year) cannot be part of this submission under the contest rules. It needs paid enrollment (Apple gives no timing, forum reports run from about 2 days to 2+ weeks), then Beta App Review, then a build that uses App Attest. All of that would land after the 2:00 PM PT deadline. Per rules section 7, the testing instructions cannot be edited after the deadline and commits pushed after it "will not be evaluated". The final submission can't depend on any of it.
 
 **What judges get on iOS**
 
-- The **demo video**, which should show real on-device and cloud AI calls. The rules say judges may judge from the text, images and video alone.
+- The **demo video**. Its iOS part shows the design and flow in sample mode (a mockup), not real AI runs. The rules say judges may judge from the text, images and video alone.
 - **Sample mode:** the app runs on built-in sample data and says "Sample data" on screen. It starts when `GoogleService-Info.plist` is missing (what a judge gets after cloning the repo, because the file is not committed) or with the `-sample` launch argument.
 - **Source build with the debug provider:** the debug provider stays in the submitted code, which the rules allow ("debug tokens are accepted in submissions"). A judge who builds from source with their own Firebase project can register their own debug token. They never get ours (section 3).
 
@@ -122,7 +122,7 @@ Cost: **$0.** Judge traffic is tiny against 10,000 per month. One assessment is 
 - Add an in-app way to enter sample mode. Today it is only available by removing the config file or passing a launch argument. A judge running a prebuilt app or a simulator can't do either. A visible toggle or a "Try sample mode" button on first launch fixes that.
 - Keep the debug provider as it is. Don't add App Attest to the submitted code unless it is finished and tested before the deadline. Untested code in the submission is worse than none.
 
-**Optional note, after the contest (not part of the submission).** If you later want real iOS distribution: enroll at `https://developer.apple.com/programs/enroll/` ($99 per year, individual, legal name, two-factor on). In Xcode add the App Attest capability with the `production` entitlement and use the App Attest provider factory on real devices (the debug provider stays for the Simulator). In **Firebase console > Security > App Check > Apps tab** register **PurrSense IOS** with **App Attest**. Then upload through **App Store Connect > TestFlight > External Testing**, submit for Beta App Review, and enable a public link. TestFlight builds expire after 90 days, and testers need an iPhone with the TestFlight app. Do not do any of this expecting it to be judged.
+**If the account decision is a yes (deferred; only matters after the contest, and not part of the submission).** For real iOS distribution: enroll at `https://developer.apple.com/programs/enroll/` ($99 per year, individual, legal name, two-factor on). In Xcode add the App Attest capability with the `production` entitlement and use the App Attest provider factory on real devices (the debug provider stays for the Simulator). In **Firebase console > Security > App Check > Apps tab** register **PurrSense IOS** with **App Attest**. Then upload through **App Store Connect > TestFlight > External Testing**, submit for Beta App Review, and enable a public link. TestFlight builds expire after 90 days, and testers need an iPhone with the TestFlight app. Cost recap: $99 per year, enrollment time uncertain (days to weeks), then Beta App Review. Do not do any of this expecting it to be judged.
 
 **Timing.** Only the sample-mode toggle is needed, and only before the deadline.
 
@@ -181,7 +181,7 @@ A custom provider needs our own server to mint App Check tokens. That server wou
 
 - **iOS:** exists today and is the main route for judges on iOS (section 4.2). The app runs on built-in sample data and says "Sample data" on screen. It starts automatically when `GoogleService-Info.plist` is missing, or with the `-sample` launch argument. It lets judges see the UI, the scan flow with canned results, and the cat profiles.
 - **Android and web:** I found no sample mode in the code at commit 553b03b (Android). Check with the Android session.
-- **Does it give judges a meaningful experience?** Yes for design, flow and polish. **No** for what this hackathon is about: the Firebase AI Logic hybrid path (on-device when a local model exists, cloud otherwise) is exactly what sample mode bypasses. So pair it with a demo video that shows real AI calls. Where the web and Android routes (4.1, 4.3) can't be live before the deadline, sample mode plus the video is the whole judge experience, and the rules allow that.
+- **Does it give judges a meaningful experience?** Yes for design, flow and polish. **No** for what this hackathon is about: the Firebase AI Logic hybrid path (on-device when a local model exists, cloud otherwise) is exactly what sample mode bypasses. So pair it with the demo video. Where the web and Android routes (4.1, 4.3) can't be live before the deadline, sample mode plus the video is the whole judge experience, and the rules allow that.
 
 ---
 
@@ -191,10 +191,10 @@ Everything is frozen at **30 Nov, 2:00 PM PT**. Anything after that is not part 
 
 | When | What | Owner |
 |---|---|---|
-| **Now to 2:00 PM PT today** | **Web:** sections 4.1 steps 1–5, only if the web build can be deployed and tested in time. **Android:** 4.3 steps 1–7, including the real-phone test. **iOS:** the sample-mode toggle (4.2) committed. Demo video with real AI calls uploaded. Testing instructions finalised with only the links that work. | Owner, with the web, Android and iOS sessions for the code |
+| **Now to 2:00 PM PT today** | **Web:** sections 4.1 steps 1–5, only if the web build can be deployed and tested in time. **Android:** 4.3 steps 1–7, including the real-phone test. **iOS:** the sample-mode toggle (4.2) committed. Demo video uploaded (iOS part in sample mode). Testing instructions finalised with only the links that work. | Owner, with the web, Android and iOS sessions for the code |
 | **2:00 PM PT, 30 Nov** | Freeze. No commits, no edits to the form or instructions, no new releases. | Everyone |
 | 10–16 Dec (judging) | Keep Hosting up and the APK link live. Don't change App Check settings during judging. | Owner |
-| After judging | Optional: Apple enrollment and App Attest for real iOS distribution (4.2 note). If AI Logic was ever unenforced, switch enforcement back on. Firebase re-enforces it by itself on 21 Jan 2027. | Owner |
+| After judging | Open decision, deferred by Ilham: Apple enrollment and App Attest for real iOS distribution (4.2). If AI Logic was ever unenforced, switch enforcement back on. Firebase re-enforces it by itself on 21 Jan 2027. | Owner |
 
 ---
 
@@ -202,7 +202,7 @@ Everything is frozen at **30 Nov, 2:00 PM PT**. Anything after that is not part 
 
 For `docs/TESTING.md` to reuse. Replace the placeholders, and **delete any route that is not live and tested before the deadline.** No keys or secrets go in here.
 
-> **Using the AI features.** PurrSense protects its Gemini calls with Firebase App Check, so the real AI features only work on genuine devices and on our hosted web page. You don't need to test the AI yourself: our demo video `<VIDEO LINK>` shows real on-device and cloud AI in action. **Web:** open `<HOSTED URL>` in a normal browser (not localhost). Nothing to sign in to. **Android:** install the release APK from `<APK LINK>` on a physical phone with Google Play services (emulators are not supported by the integrity check). You may need to allow "install unknown apps" for your browser or file manager. **iOS:** the app runs in **Sample data** mode, which shows the full flow with canned results and says "Sample data" on screen. Use it from a simulator or a build from source. The real iOS AI path uses the debug App Check provider, so it works only with your own Firebase project. We do not provide debug tokens, and no keys are needed.
+> **Using the AI features.** PurrSense protects its Gemini calls with Firebase App Check, so the real AI features only work on genuine devices and on our hosted web page. You don't need to test the AI yourself: our demo video `<VIDEO LINK>` shows the app (the iOS part in sample mode). **Web:** open `<HOSTED URL>` in a normal browser (not localhost). Nothing to sign in to. **Android:** install the release APK from `<APK LINK>` on a physical phone with Google Play services (emulators are not supported by the integrity check). You may need to allow "install unknown apps" for your browser or file manager. **iOS:** the app runs in **Sample data** mode, which shows the full flow with canned results and says "Sample data" on screen. Use it from a simulator or a build from source. Real AI on iOS needs the debug App Check provider with your own Firebase project. We do not provide debug tokens, and no keys are needed.
 
 If the web or Android route is not ready by the deadline, remove that sentence and keep the video plus sample mode.
 
