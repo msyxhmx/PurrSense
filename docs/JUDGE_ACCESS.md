@@ -3,26 +3,39 @@
 Written 30 Nov 2026 for Team TwoBrain. Submission deadline is 30 Nov, 2:00 PM PT; judging is 10–16 Dec.
 Checklist issue: msyxhmx/PurrSense#9.
 
-**The problem.** Firebase AI Logic on project `purrsense-19ddf` has App Check enforced. A judge's phone or browser has no registered debug token, so every AI call fails. The fix is to give each platform a real attestation provider, so a judge's genuine device or browser passes on its own, with nothing secret handed over.
+**The problem.** Firebase AI Logic on project `purrsense-19ddf` has App Check enforced. A judge's phone or browser has no registered debug token, so every AI call fails. Where we can, the fix is a real attestation provider, so a judge's genuine device or browser passes on its own, with nothing secret handed over. The contest rules limit what can be done and when (section 0).
 
 This file lists steps for the project owner. It changes nothing by itself. Nothing in the Firebase, Google Play, Apple or Google Cloud consoles was changed while writing it (consoles were only read).
 
 ---
 
+## 0. What the contest rules require
+
+From the official rules at https://firebasehybridaihackathon.devpost.com/rules (read by a teammate in a browser on 30 Nov; the page blocks plain fetches, so re-read it if anything below matters to a decision):
+
+- **Section 6, What to Create:** "Firebase AI Logic requires App Check; debug tokens are accepted in submissions." So using the debug provider in the submitted code is allowed. It does not mean publishing a token (section 3).
+- **Section 6, Testing:** judges get access through "a link to a website, functioning demo, or a test build". Judges "are not required to test the Project and may choose to judge based solely on the text description, images, and video". No production API keys or live Google Cloud project secrets may appear in the repo, the form or the testing instructions.
+- **Strongly encouraged, not required:** a URL to the project for testing. "A hosted project is highly encouraged."
+- **Section 7, after the Submission Period ends (30 Nov, 2:00 PM PT):** "you may not make any changes or alterations to your Submission", and "Commits pushed to the code repository after the Submission Period ends will not be evaluated."
+
+**What this means for the plan.** Everything the judges see must be final by **30 Nov, 2:00 PM PT**: the repo, the form, the testing instructions and every link in them. Nothing that depends on work after the deadline counts. That removes the TestFlight and App Attest plan for iOS (section 4.2) and leaves the web and Android routes as optional extras, worth doing only if they are live before the deadline. The video and the text carry the submission either way.
+
+---
+
 ## 1. The plan in one page
 
-| Platform | Recommended provider | Cost | Owner's time | Possible before the 2:00 PM PT deadline? |
+| Platform | What judges get | Cost | Owner's time | Counts only if done before the deadline |
 |---|---|---|---|---|
-| **Web** | reCAPTCHA Enterprise (not v3) | $0 | 30–60 min | Yes, if the web build is deployed to Firebase Hosting today |
-| **Android** | Play Integrity, set to "outside Google Play / device integrity", sideloaded release APK | $0 | about 1–2 h, including a test on a real phone | Yes, but only if it passes the real-phone test (see 4.3) |
-| **iOS** | App Attest, through a TestFlight public link | $99 per year | 30 min of work, plus waiting on Apple | No. Enrollment alone can take days. Yes before judging, if enrollment starts today |
+| **Web** | A hosted site with reCAPTCHA Enterprise (not v3). The rules call a hosted project "highly encouraged". | $0 | 30–60 min | Yes. Deploy to Firebase Hosting and finish App Check registration before 2:00 PM PT. |
+| **Android** | A sideloaded release APK with Play Integrity set to "outside Google Play / device integrity" | $0 | about 1–2 h, including a test on a real phone | Yes. Only worth shipping if it passes the real-phone test (see 4.3). |
+| **iOS** | The demo video, sample mode, and the code (debug provider) for judges who build from source. No paid Apple account. | $0 | none beyond the sample-mode toggle | The toggle must be committed before the deadline. |
 
 **Overall recommendation.**
 
-1. **Today, before 2:00 PM PT:** do Web and Android (both free). Ship the iOS build with sample mode and a demo video that shows real AI calls. Start Apple enrollment today.
-2. **Before 10 Dec:** finish Apple enrollment, upload to TestFlight, get Beta App Review approval, and put the public link in the testing instructions.
+1. **Before 2:00 PM PT today:** do Web and Android (both free), each only if it is live and tested before the deadline. Make sure the demo video shows real AI calls, since judges may judge from the text, images and video alone.
+2. **iOS:** no paid Apple account. Judge it through the video, sample mode, and a debug-provider build from source. A TestFlight link after the deadline would be a change to the submission, which section 7 of the rules forbids. App Attest is an optional note for the future (section 4.2).
 3. **Don't give any judge a debug token** (section 3).
-4. Check one thing today: Devpost's rules on editing testing links after the deadline. I could not check this. The TestFlight public link and a GitHub Releases APK link don't change when you upload a new build behind them, so you can put the final links in now.
+4. **Freeze everything at 2:00 PM PT:** repo commits, form text, testing instructions, links. Put the final APK link (for example a GitHub Release) and the hosted URL in the testing instructions now.
 
 **A finding that could change the plan.** Firebase's AI Logic page says unenforcing is possible until 21 Jan 2027 (section 5.1). The console for this project shows no such control. If a judge-ready AI experience on all three platforms matters more than protection until 21 Jan, that is the single biggest lever. It is the owner's call. Google calls it "strongly NOT recommended".
 
@@ -49,6 +62,7 @@ Checked 30 Nov in the owner's Firebase console, project `purrsense-19ddf`, Spark
 - Devpost testing instructions, videos and repos are read by many people, and often become public. We could not take the token back without deleting it, which would also break the judge it was given to.
 - Firebase's own docs say to keep debug tokens out of public repos and production builds, and to delete a leaked one at once ([Android debug provider](https://firebase.google.com/docs/app-check/android/debug-provider), [web debug provider](https://firebase.google.com/docs/app-check/web/debug-provider)).
 - Debug tokens are made per install, not per project. To "give one to a judge" we would have to bake a fixed token into the build, which the project rules forbid.
+- The contest rules say "debug tokens are accepted in submissions". Read that as: the debug provider may stay in the submitted code. A judge who builds the app from source with their own Firebase project can register their own debug token there; without a Firebase config file the iOS app falls back to sample mode. It does not permit putting our token, or any key or project secret, in the repo, the form or the testing instructions (section 0).
 
 **Safe alternative:** real attestation (Play Integrity, App Attest, reCAPTCHA Enterprise), as below. The judge's own genuine device or browser proves itself and nothing secret leaves the project.
 
@@ -80,42 +94,37 @@ Cost: **$0.** Judge traffic is tiny against 10,000 per month. One assessment is 
 
 **App change (described only; the web session owns the code).** Before the AI client is created, initialise App Check with the reCAPTCHA Enterprise provider and the key from a build-time environment variable. Turn on automatic token refresh. In local development only, use the debug provider with the debug token kept in an untracked local env file, never in the repo or the deployed build. Judges must use the hosted URL, because `localhost` will fail.
 
-**Timing.** Can be done before the deadline once Hosting is deployed. If the web build isn't live by then, it must be live before 10 Dec.
+**Timing.** Counts only if it is deployed, registered and tested before 2:00 PM PT today. A site that goes live after the deadline is a change to the submission (rules section 7). If it can't be live in time, skip it and leave it out of the testing instructions, rather than list a link that isn't working. The web code that registers App Check must also be committed before the deadline.
 
 ---
 
-### 4.2 iOS: App Attest through TestFlight
+### 4.2 iOS: video, sample mode and a source build (no paid Apple account)
+
+**Recommendation: do not pay for an Apple Developer account for this submission.** App Attest through a TestFlight public link cannot work under the contest rules. It needs paid enrollment (Apple gives no timing, forum reports run from about 2 days to 2+ weeks), then Beta App Review, then a build that uses App Attest. All of that would land after the 2:00 PM PT deadline. Per rules section 7, the testing instructions cannot be edited after the deadline and commits pushed after it "will not be evaluated". The final submission can't depend on any of it.
+
+**What judges get on iOS**
+
+- The **demo video**, which should show real on-device and cloud AI calls. The rules say judges may judge from the text, images and video alone.
+- **Sample mode:** the app runs on built-in sample data and says "Sample data" on screen. It starts when `GoogleService-Info.plist` is missing (what a judge gets after cloning the repo, because the file is not committed) or with the `-sample` launch argument.
+- **Source build with the debug provider:** the debug provider stays in the submitted code, which the rules allow ("debug tokens are accepted in submissions"). A judge who builds from source with their own Firebase project can register their own debug token. They never get ours (section 3).
 
 **Options considered**
 
 | Option | Verdict |
 |---|---|
-| **App Attest + TestFlight public link** | **Recommended.** Judges install through Apple's TestFlight app. The build uses the real provider. |
-| DeviceCheck provider | Also needs the paid account plus a private key you must create and upload. App Attest is the newer one, with DeviceCheck as the fallback for iOS below 14. No reason to pick it. |
-| Free Apple account | A free Apple account cannot distribute builds. Apple's comparison page lists App Store Connect and TestFlight as membership features, and free-account installs are limited to your own devices and expire after 7 days. |
-| Simulator | **App Attest does not work in the Simulator.** Firebase's own sample code switches to the debug provider on simulators. Apple developer-forum answers agree: `isSupported` is false there. Apple's own `isSupported` documentation page did not load when I tried, so this rests on those two sources. |
-| Judge builds from source in Xcode | Needs their own Apple team. They would not have our debug token (section 3). Not a path for judges. |
+| **Video + sample mode + source build** | **Recommended.** $0, final before the deadline. |
+| App Attest + TestFlight public link | Works technically, but only after the deadline, so it can't be part of the submission. Optional note below. |
+| DeviceCheck provider | Also needs the paid account plus a private key you must create and upload. App Attest is the newer one. No reason to pick it. |
+| Free Apple account | Cannot distribute builds. Apple's comparison page lists App Store Connect and TestFlight as membership features, and free-account installs are limited to your own devices and expire after 7 days. |
+| Simulator with real attestation | **App Attest does not work in the Simulator.** Firebase's own sample code switches to the debug provider on simulators. Apple developer-forum answers agree: `isSupported` is false there. Apple's own `isSupported` documentation page did not load when I tried, so this rests on those two sources. |
 
-**Cost and time.**
-- **$99 per membership year.** Individual enrollment: Apple's page gives no timing. Forum reports range from about 2 days to 2+ weeks, and a legal-name mismatch delays it. Start today. Use your legal name, with two-factor authentication on.
-- Beta App Review of the first build: Apple's docs give no number. Community reports are about a day. Plan on 1–3 days.
-- Public link: up to 10,000 testers per app. Builds expire after 90 days. Judges need an iPhone with the free TestFlight app (App Attest does not work on Macs, including iOS apps running on Apple silicon).
+**App change (described only; the iOS session owns the code), and it must be committed before 2:00 PM PT.**
+- Add an in-app way to enter sample mode. Today it is only available by removing the config file or passing a launch argument. A judge running a prebuilt app or a simulator can't do either. A visible toggle or a "Try sample mode" button on first launch fixes that.
+- Keep the debug provider as it is. Don't add App Attest to the submitted code unless it is finished and tested before the deadline. Untested code in the submission is worse than none.
 
-**Console steps (owner)**
+**Optional note, after the contest (not part of the submission).** If you later want real iOS distribution: enroll at `https://developer.apple.com/programs/enroll/` ($99 per year, individual, legal name, two-factor on). In Xcode add the App Attest capability with the `production` entitlement and use the App Attest provider factory on real devices (the debug provider stays for the Simulator). In **Firebase console > Security > App Check > Apps tab** register **PurrSense IOS** with **App Attest**. Then upload through **App Store Connect > TestFlight > External Testing**, submit for Beta App Review, and enable a public link. TestFlight builds expire after 90 days, and testers need an iPhone with the TestFlight app. Do not do any of this expecting it to be judged.
 
-1. `https://developer.apple.com/programs/enroll/` > sign in with your Apple Account (two-factor on) > Individual > confirm legal name, address, phone > pay $99 > wait for the "Welcome to the Apple Developer Program" email.
-2. **Xcode** (the iOS session or you): open the project, target **PurrSense**, **Signing & Capabilities**, set your **Team**, click **+ Capability > App Attest**. Make sure the entitlement environment is `production`. Firebase says App Check does not accept the App Attest sandbox.
-3. **Firebase console > Security > App Check > Apps tab.** On the row **PurrSense IOS** click **Register**, choose **App Attest**, keep the default 1-hour token lifetime, **Save**.
-4. **App Store Connect** (`https://appstoreconnect.apple.com`) > **Apps > + > New App**. Use bundle ID `dev.twobrain.purrsense`, name PurrSense.
-5. In Xcode: **Product > Archive > Distribute App > App Store Connect > Upload.**
-6. App Store Connect > your app > **TestFlight** tab > **External Testing > +** > create a group "Judges". Add the uploaded build. Fill **Test Information** (beta description, feedback email, review contact). No login is needed, since the app uses anonymous sign-in. Click **Submit for Review.**
-7. After Beta App Review approves it, open the group > **Public Link > Enable**. Choose **Open to Anyone**, set a tester limit (for example 100), and copy the link into the testing instructions.
-
-**App change (described only; the iOS session owns the code).**
-- In a normal device build (including TestFlight), install the App Attest provider factory instead of the debug one. Keep the debug provider for the Simulator and for local debug builds only, behind a compile-time check.
-- Add an in-app way to enter sample mode. Today it is only available by deleting `GoogleService-Info.plist` or passing a `-sample` launch argument, and judges can't do either on a TestFlight build.
-
-**Timing.** Before the deadline: only starting enrollment. Before judging: feasible if enrollment is approved by about 5–7 Dec. Until the TestFlight link is live, the iOS entry in the testing instructions is the sample-mode build plus the demo video.
+**Timing.** Only the sample-mode toggle is needed, and only before the deadline.
 
 ---
 
@@ -142,11 +151,11 @@ Cost: **$0.** Judge traffic is tiny against 10,000 per month. One assessment is 
 4. **Google Cloud console > APIs & Services > Library > "Play Integrity API"**, project `purrsense-19ddf`. Check that it is **Enabled** (enable it if not). Per Google's setup page, an app that is only distributed outside Google Play cannot link a Cloud project in Play Console, so this is the route. The default quota for that case is 10,000 requests per day, far more than we need.
 5. Build the release APK (the Android session owns the code change below), install it on a **real phone with Google Play services** that has **no** debug token registered, open the app, run a scan. In **App Check > APIs**, confirm verified requests rose for AI Logic.
 6. **If it fails:** the fallback is the sample mode plus the demo video. Spending $25 and a verification wait on the Play Console would only help if judges' emails were known, so it is not recommended.
-7. Upload the APK to a **GitHub Release** (or Drive) and put that link in the testing instructions.
+7. Upload the APK to a **GitHub Release** (or Drive) and put that link in the testing instructions. Do this before the deadline, and build the APK from the code that is committed at the deadline. A release or a commit after 2:00 PM PT will not count.
 
 **App change (described only; the Android session owns the code).** Add the Play Integrity App Check dependency and, for release builds, install the Play Integrity provider factory instead of the debug one. Keep the debug provider only for debug builds, controlled by the build type. No tokens or keys in the repo.
 
-**Timing.** Can be done before the deadline. You need the real-phone test to finish before you can say it works. The $25 Play Console fee, ID checks, and the 12-testers rule do not apply to this plan.
+**Timing.** Counts only if it is done and tested before 2:00 PM PT today, including the real-phone test. If the test fails or runs out of time, don't list the APK as a way to use the AI. Judges then use the video and sample mode. The $25 Play Console fee, ID checks, and the 12-testers rule do not apply to this plan.
 
 ---
 
@@ -158,6 +167,7 @@ Cost: **$0.** Judge traffic is tiny against 10,000 per month. One assessment is 
 - **This project's console shows no such control** (section 2). The docs and the console disagree. I could not tell why. Ask Firebase support, or look at the AI Logic page itself (**AI services > AI Logic**), which I did not check.
 - If a control is found: unenforcing before judging would let every judge use AI on every platform, with no setup. The costs: the AI endpoint becomes open to any caller, and on Spark the free quota is the only cap. A scripted caller could use up the quota and break the demo during judging. The default per-user limit is 100 requests per minute.
 - It is a time-limited escape hatch, not a plan. If used, switch enforcement back on after judging. Firebase re-enforces it automatically on 21 Jan 2027 anyway.
+- The contest rules freeze the submission (repo, form, testing instructions). They say nothing I know of about Firebase console settings, so I can't say whether changing one during judging is allowed. They also say "debug tokens are accepted in submissions", so judges are expected to see enforced App Check. Ask the organisers before relying on this.
 
 ### 5.2 Limited-use tokens and replay protection
 
@@ -169,31 +179,32 @@ A custom provider needs our own server to mint App Check tokens. That server wou
 
 ### 5.4 Sample mode as the fallback
 
-- **iOS:** exists today. The app runs on built-in sample data and says "Sample data" on screen. It starts automatically when `GoogleService-Info.plist` is missing, or with the `-sample` launch argument. It lets judges see the UI, the scan flow with canned results, and the cat profiles.
+- **iOS:** exists today and is the main route for judges on iOS (section 4.2). The app runs on built-in sample data and says "Sample data" on screen. It starts automatically when `GoogleService-Info.plist` is missing, or with the `-sample` launch argument. It lets judges see the UI, the scan flow with canned results, and the cat profiles.
 - **Android and web:** I found no sample mode in the code at commit 553b03b (Android). Check with the Android session.
-- **Does it give judges a meaningful experience?** Yes for design, flow and polish. **No** for what this hackathon is about: the Firebase AI Logic hybrid path (on-device when a local model exists, cloud otherwise) is exactly what sample mode bypasses. So it is a safety net, plus a demo video that shows real AI calls, and not a substitute for the plans above.
+- **Does it give judges a meaningful experience?** Yes for design, flow and polish. **No** for what this hackathon is about: the Firebase AI Logic hybrid path (on-device when a local model exists, cloud otherwise) is exactly what sample mode bypasses. So pair it with a demo video that shows real AI calls. Where the web and Android routes (4.1, 4.3) can't be live before the deadline, sample mode plus the video is the whole judge experience, and the rules allow that.
 
 ---
 
 ## 6. Timeline
 
+Everything is frozen at **30 Nov, 2:00 PM PT**. Anything after that is not part of the submission (section 0).
+
 | When | What | Owner |
 |---|---|---|
-| **Today, before 2:00 PM PT (30 Nov)** | Web: sections 4.1 steps 1–5. Android: 4.3 steps 1–7. Start Apple enrollment (4.2 step 1). Make sure a demo video with real AI is in the submission. | Owner, with web/Android sessions for the code |
-| 1–7 Dec | Apple approval arrives. Do 4.2 steps 2–6 (about 30 min of work, plus Beta App Review). | Owner, with the iOS session |
-| By about 8 Dec | TestFlight public link live. Update the testing instructions with the link. Re-test each platform from a clean device. | Owner |
-| 10–16 Dec (judging) | Keep Hosting up, the APK link live, the TestFlight build unexpired (90 days). Don't change the App Check settings during judging. | Owner |
-| After judging | If AI Logic was ever unenforced, switch enforcement back on (section 5.1). Firebase re-enforces it by itself on 21 Jan 2027. | Owner |
+| **Now to 2:00 PM PT today** | **Web:** sections 4.1 steps 1–5, only if the web build can be deployed and tested in time. **Android:** 4.3 steps 1–7, including the real-phone test. **iOS:** the sample-mode toggle (4.2) committed. Demo video with real AI calls uploaded. Testing instructions finalised with only the links that work. | Owner, with the web, Android and iOS sessions for the code |
+| **2:00 PM PT, 30 Nov** | Freeze. No commits, no edits to the form or instructions, no new releases. | Everyone |
+| 10–16 Dec (judging) | Keep Hosting up and the APK link live. Don't change App Check settings during judging. | Owner |
+| After judging | Optional: Apple enrollment and App Attest for real iOS distribution (4.2 note). If AI Logic was ever unenforced, switch enforcement back on. Firebase re-enforces it by itself on 21 Jan 2027. | Owner |
 
 ---
 
 ## 7. What to write in the testing instructions
 
-For `docs/TESTING.md` to reuse. Replace the placeholders.
+For `docs/TESTING.md` to reuse. Replace the placeholders, and **delete any route that is not live and tested before the deadline.** No keys or secrets go in here.
 
-> **Using the AI features.** PurrSense protects its Gemini calls with Firebase App Check, so the real AI features only work on genuine devices and our hosted web page. **Web:** open `<HOSTED URL>` in a normal browser (not localhost). Nothing to sign in to. **Android:** install the release APK from `<APK LINK>` on a physical phone with Google Play services (emulators are not supported by the integrity check). You may need to allow "install unknown apps" for your browser or file manager. **iOS:** install TestFlight from the App Store on an iPhone, then open `<TESTFLIGHT PUBLIC LINK>`. The iOS Simulator cannot run the real AI. If the AI does not respond for any reason, the app also has a **Sample data** mode that shows the full flow with canned results, and our demo video `<VIDEO LINK>` shows real on-device and cloud AI in action. We do not provide debug tokens, and no keys are needed.
+> **Using the AI features.** PurrSense protects its Gemini calls with Firebase App Check, so the real AI features only work on genuine devices and on our hosted web page. You don't need to test the AI yourself: our demo video `<VIDEO LINK>` shows real on-device and cloud AI in action. **Web:** open `<HOSTED URL>` in a normal browser (not localhost). Nothing to sign in to. **Android:** install the release APK from `<APK LINK>` on a physical phone with Google Play services (emulators are not supported by the integrity check). You may need to allow "install unknown apps" for your browser or file manager. **iOS:** the app runs in **Sample data** mode, which shows the full flow with canned results and says "Sample data" on screen. Use it from a simulator or a build from source. The real iOS AI path uses the debug App Check provider, so it works only with your own Firebase project. We do not provide debug tokens, and no keys are needed.
 
-Keep the iOS sentence out until the TestFlight link is live. Until then say: "iOS: the TestFlight link will be added here before 10 Dec; until then use Sample data mode and the video."
+If the web or Android route is not ready by the deadline, remove that sentence and keep the video plus sample mode.
 
 ---
 
@@ -204,6 +215,7 @@ Keep the iOS sentence out until the TestFlight link is live. Until then say: "iO
 | AI Logic auto-enforcement date, the 21 Jan 2027 cut-off, and the debug-provider rule | Why this project's console has no unenforce control |
 | Play Integrity provider supports apps outside Google Play, with the setting table | That a sideloaded APK actually passes on a real phone (do the test); whether a Play Console app is needed |
 | Play Console: $25 one-time fee, ID and device verification, 12 testers for 14 days for new personal accounts, internal testing up to 100 testers | How long Google's identity check takes; Malaysia eligibility (not stated on the pages read; check at sign-up) |
+| Contest rules (section 0): read by a teammate on the Devpost rules page; I could not fetch that page myself (403) | Whether Firebase console settings may change during judging |
 | App Attest needs the paid program, the production entitlement and iOS 14+ | Apple's own page on Simulator behaviour (the page didn't load; relied on Firebase sample code and developer-forum answers) |
 | TestFlight: 10,000 external testers, public link, Beta App Review for the first build, 90-day build expiry | Enrollment and Beta App Review durations (Apple gives none; forum reports only) |
 | reCAPTCHA Enterprise: free Essentials tier of 10,000 assessments per month, four score levels on Spark, domain list on the key | Whether `*.web.app` / `*.firebaseapp.com` need to be listed explicitly. The docs say to list each web app domain, so list them. |
