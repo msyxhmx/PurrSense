@@ -3,7 +3,7 @@ DRAFT testing instructions for judges. Delete this comment before submitting.
 Placeholders are marked 🔶. Search for 🔶 and resolve each one:
   🔶 LINKS      - <HOSTED URL>, <APK LINK>, <VIDEO LINK>: none exist yet (plan: docs/JUDGE_ACCESS.md)
   Devpost rules: the submission can't be edited after 30 Nov 2:00 PM PT and later repo commits aren't evaluated, so every link must be final and working before then.
-  🔶 ANDROID    - depends on android/ios-parity landing, and on whether we give out an APK
+  🔶 ANDROID    - only the release APK and its real-phone test are still open
   🔶 WEB        - depends on the web app landing
 The iOS steps were checked against the code on main at 553b03b. Nobody has run this script on a device yet; run it once before submitting.
 -->
@@ -14,7 +14,7 @@ PurrSense (Team TwoBrain, #BuildHybridAI) takes a cat photo and gives a mood, a 
 
 ## What works with no setup
 
-**iOS sample mode** needs no Firebase config, no account and no network. If the app is built without `GoogleService-Info.plist` (which is not in the repo), it opens in sample mode: made-up cats and four scripted scan results, with a **Sample data** label on every screen that uses them. You can see the whole flow, including the second-photo step, the questions for the owner, the Deep Check and the TwoBrain trace.
+**Sample mode (iOS and Android)** needs no Firebase config, no account and no network. If the app is built without `GoogleService-Info.plist` (iOS) or `google-services.json` (Android), which are not in the repo, it opens in sample mode: made-up cats and four scripted scan results (nothing is saved), with a **Sample data** label on every screen that uses them. You can see the whole flow, including the second-photo step, the questions for the owner, the Deep Check and the TwoBrain trace.
 
 What sample mode **cannot** show: real AI output on your own cat photo, and the "this photo can't be scored" messages. For those, see [AI access](#ai-access-real-scans).
 
@@ -40,19 +40,19 @@ To run it on a real iPhone, pick your device and set a signing team under *Signi
 
 ### Android
 
-🔶 ANDROID [Decide before submitting: either publish a debug APK for judges (and say where to get it), or keep these build steps. The Android app on `main` is the older design; the iOS design and rules are being ported on `android/ios-parity`. Say here which version judges get, and whether Android has a no-setup sample mode (iOS does; Android did not when this was written).]
+**Sample mode** works on any Android device or emulator (Android 8.0 / API 26 or newer) with no setup. Build it from source without a `google-services.json` and it starts in sample mode. You need Android Studio and **JDK 21** (Android Studio's bundled Java 25 breaks Gradle 8.14); details are in the [README](../README.md#4-android). If a build has Firebase config, open **Settings** (the person icon on Home) and tap **Try sample data**, or use the same button on the "Not connected" card.
 
-Build steps: you need Android Studio and **JDK 21** (Android Studio's bundled Java 25 breaks Gradle 8.14). You also need `google-services.json` in `android/app/`, which is not in the repo, so a build from source needs the Firebase owner to share it. Details are in the [README](../README.md#4-android).
+For the real AI on Android, see [AI access](#ai-access-real-scans) (a release APK, 🔶 once its link exists).
 
-On-device AI needs a Gemini Nano phone (e.g. Pixel 9/10, Galaxy S25+). Any other phone uses the cloud.
+On-device AI needs a Gemini Nano phone (e.g. Pixel 9/10, Galaxy S25+); any other phone uses the cloud. We tried Android on an emulator only, not on a real phone.
 
 ### Web
 
 🔶 WEB [A web app is in progress on the `web/app` branch. Add the live link, or the `npm` commands to run it, once it lands. If it is not ready, delete this section.]
 
-## A 5-minute test script (iOS sample mode)
+## A 5-minute test script (sample mode, iOS or Android)
 
-Sample scans play in a fixed order: Oyen, Kopi, Mochi, then a cat that isn't registered, then back to Oyen.
+Both apps play the same scans in a fixed order: Oyen, Kopi, Mochi, then a cat that isn't registered, then back to Oyen. The tabs are the same too. On Android, **Settings** is the person icon on Home, as on iOS.
 
 1. **Home.** You see three cats (Oyen, Kopi, Mochi) and a *Sample data* label. The tab bar has Home, Scan, History and Learn.
 2. **Learn (30 s).** Open **Learn**. Pick *Ears* and move the 0 / 1 / 2 control: the drawn face changes. This is the Feline Grimace Scale.

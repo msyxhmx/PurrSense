@@ -6,14 +6,14 @@ Cats are experts at hiding pain. PurrSense lets any owner snap a photo of their 
 
 > PurrSense is a screening aid, not a veterinary diagnosis. It never names an illness or suggests medicine.
 
-**Judges:** start with [`docs/TESTING.md`](docs/TESTING.md). The iOS app runs with no setup in sample mode.
+**Judges:** start with [`docs/TESTING.md`](docs/TESTING.md). Both the iOS and Android apps run with no setup in sample mode.
 
 ## Platform status
 
 | Platform | Where | State |
 |---|---|---|
 | **iOS** (SwiftUI) | [`ios/`](ios/) | Current. Everything described below is in this app. |
-| **Android** (Kotlin, Compose) | [`android/`](android/) | On `main` it is still the older Material UI. Porting the iOS rules and design is in progress on the `android/ios-parity` branch. Until that lands, parts of this README describe iOS only; they say so. |
+| **Android** (Kotlin, Compose) | [`android/`](android/) | On `main`, in the same pastel design as iOS with the same rules (see below), plus sample mode. Tried on an emulator only, not on a real phone. Not ported: iOS's on-phone Apple Vision face check and background removal. |
 | **Web** (Vite + React) | `web/` | **In progress.** Being built on the `web/app` branch and not on `main` yet. |
 
 ## What it does
@@ -28,9 +28,9 @@ Take a photo of your cat (or pick one) and PurrSense gives you:
 - **A cloud Deep Check** by a larger Gemini model, only when the score is high or signs are visible.
 - **A weekly trend** per cat, and the **TwoBrain trace**: for every step, whether it ran **On-device**, in the **Cloud**, or by a **Fixed rule**.
 
-### The safeguards (iOS)
+### The safeguards (iOS and Android)
 
-A model that guesses is worse than no answer, so the app puts plain rules around it. They live in [`ios/PurrSense/Data/`](ios/PurrSense/Data/) and are ordinary code, not AI.
+A model that guesses is worse than no answer, so the app puts plain rules around it. They live in [`ios/PurrSense/Data/`](ios/PurrSense/Data/) and, ported to Kotlin, in [`android/app/src/main/java/dev/twobrain/purrsense/data/`](android/app/src/main/java/dev/twobrain/purrsense/data/). They are ordinary code, not AI. One difference: on iOS, Apple Vision checks the face on the phone before anything is sent. Android has no such check, so there the model's own answer decides whether a photo can be scored and the photo is sent to the cloud either way.
 
 - **Pain offset 0.** The app used to add a +2 "safety margin" to the model's score, because Gemini tends to score cat pain low (about 2.4/10 low in a 2025 study). That made healthy cats read as possible pain on 7–67% of our own test photos, so the margin is now 0. The Remote Config key `gemini_pain_offset` still exists (default 0) if we need to change it. See *Known limitations*.
 - **Two photos for "possible pain"** ([`PhotoCheck`](ios/PurrSense/Data/PhotoCheck.swift)). One photo can mislead: the same photo has scored 2 and 4 on two runs. A first photo at 4 or more is not called pain. The app asks for a second, different photo (it spots the same photo picked twice). Both must reach 4 for **Possible pain**. If they disagree, the result is **Not confirmed**. If the owner skips the second photo, the first is kept as **Not confirmed**.
@@ -39,9 +39,12 @@ A model that guesses is worse than no answer, so the app puts plain rules around
 - **Questions for the owner** ([`OwnerCheck`](ios/PurrSense/Data/OwnerCheck.swift)). When a cat looks unwell, the app asks a few yes/no questions (breathing, collapse, peeing, eating, eyes, nose, vomiting, hiding). Fixed rules turn the answers into one of four outcomes: **Go to a vet now**, **Call your vet today**, **Keep watching**, or **Older photo**. The same answers always give the same advice. A vet has not reviewed these questions.
 - **A check on the care note** ([`NoteCheck`](ios/PurrSense/Data/NoteCheck.swift)). The small on-device model has written letters, invented illnesses, and once took a cat called Latte for a coffee. A note is shown only if it passes the checks. Otherwise the app writes one from the facts. What to do next ("call your vet if it stays") is always added by code, never by the model.
 
-### Sample mode (iOS)
+### Sample mode (iOS and Android)
 
-If the iOS app is built without `GoogleService-Info.plist`, or launched with `-sample`, it runs on made-up cats and scripted results, with no network and no AI. A *Sample data* label shows on every screen that uses them. It lets anyone see the whole flow, including the second-photo step, the owner questions and the TwoBrain trace. The photos are free-to-reuse photos of other cats (see [Credits](#credits-and-pre-existing-work)). Sample mode cannot show unscorable photos or real model output.
+Both apps can run on made-up cats and scripted results, with no network and no AI. A *Sample data* label shows on every screen that uses them. It lets anyone see the whole flow, including the second-photo step, the owner questions and the TwoBrain trace. It plays four scripted scans in order (Oyen, Kopi, Mochi, an unknown cat) and saves nothing. The photos are free-to-reuse photos of other cats (see [Credits](#credits-and-pre-existing-work)). Sample mode cannot show unscorable photos or real model output.
+
+- **iOS:** starts when the app is built without `GoogleService-Info.plist`, or launched with `-sample`.
+- **Android:** starts when the app is built without `google-services.json`, or when you tap **Try sample data** (in Settings, or on the "Not connected" card). **Use my own cats** in Settings leaves it.
 
 ## Why hybrid? (the "TwoBrain" design)
 
@@ -49,14 +52,14 @@ Each step runs where it makes the most sense, and the app shows which brain ran 
 
 | Step | Android (Gemini Nano) | iOS (Apple Foundation Models) | Why |
 |---|---|---|---|
-| Cat check + face check | — | **On-device** (Apple Vision) | Photos without a usable face never leave the phone; only the cat crop is uploaded |
+| Cat check + face check | — (the model's answer decides) | **On-device** (Apple Vision) | Photos without a usable face never leave the phone; only the cat crop is uploaded |
 | See: mood + grimace (image) | **Hybrid**: on-device Nano, cloud fallback | **Cloud** (Apple's on-device model is text-only) | On Nano phones the daily check is private, instant, free and works offline |
 | Who: identify the cat | **On-device** (MediaPipe embedding) | **On-device** (Apple Vision embedding) | Image embeddings identify cats better than text descriptions (85–89% vs about 54% in the research) |
-| Care note, trend (text) | **Hybrid**, on-device first | **Hybrid**, on-device first | Private and free; checked by code before it is shown (iOS) |
-| Usual face, two-photo rule, owner questions, escalate? | — (landing with the parity port) | **Fixed rule** | Explainable; the same input always gives the same output |
+| Care note, trend (text) | **Hybrid**, on-device first | **Hybrid**, on-device first | Private and free; checked by code before it is shown |
+| Usual face, two-photo rule, owner questions, care-note check, escalate? | **Fixed rule** | **Fixed rule** | Explainable; the same input always gives the same output |
 | Deep Check (image) | **Cloud** (larger Gemini) | **Cloud** | Only the rare worrying cases use the stronger, paid model |
 
-Cat photos are **never stored in the cloud**. On iOS they stay on the phone; Firestore keeps only structured results (scores, mood, signs, note) and each cat's embedding vector.
+Cat photos are **never stored in the cloud**. On both apps they stay on the phone; Firestore keeps only structured results (scores, mood, signs, note) and each cat's embedding vector.
 
 ## Firebase products used
 
@@ -113,7 +116,7 @@ Firebase AI Logic's App Check is **enforced** for our project and has no off swi
 To register a token:
 
 1. Run the app once with `google-services.json` / `GoogleService-Info.plist` in place.
-2. Android: in Logcat, look for `Firebase App Check debug token: <token>` (a failed request also logs `Failed to exchange debug token (<token>)`). iOS: look in the Xcode console for the line with "App Check debug token".
+2. Android (debug builds): in Logcat, look for `Firebase App Check debug token: <token>` (a failed request also logs `Failed to exchange debug token (<token>)`). iOS: look in the Xcode console for the line with "App Check debug token".
 3. Open **Firebase console → App Check → Apps →** your app **→ Manage debug tokens** and add it.
 
 Treat tokens like passwords: don't paste them in issues, chat or the repo. A debug token only works as long as it stays in the allow list, so remove ones you no longer need.
@@ -141,10 +144,11 @@ cd android && ./gradlew assembleDebug
 
 In Android Studio, set **Settings → Build Tools → Gradle → Gradle JDK** to 21.
 
-1. Put `google-services.json` in `android/app/`.
-2. Open `android/` in Android Studio and run on a device. For on-device inference use a Gemini Nano–capable phone (e.g. Pixel 9/10, Galaxy S25+; see the [ML Kit device list](https://developers.google.com/ml-kit/genai#prompt-device)). Any other device uses the cloud automatically.
-3. Register the App Check debug token (see above).
-4. If the home screen says *DOWNLOADABLE*, tap **Download** to fetch Gemini Nano.
+1. Put `google-services.json` in `android/app/`. **Without it the app builds and starts in sample mode.**
+2. Open `android/` in Android Studio and run on a device or emulator. For on-device inference use a Gemini Nano–capable phone (e.g. Pixel 9/10, Galaxy S25+; see the [ML Kit device list](https://developers.google.com/ml-kit/genai#prompt-device)). Any other device uses the cloud automatically.
+3. **App Check depends on the build type.** Debug builds use the debug provider, so register the debug token (see above). Release builds use **Play Integrity**: the release signing key's SHA-256 must be added to the Android app in the Firebase console, and Play Integrity set up for apps installed outside Google Play.
+4. Release builds are signed with a local keystore read from `PURRSENSE_KEYSTORE`, `PURRSENSE_KEYSTORE_PASSWORD`, `PURRSENSE_KEY_ALIAS` and `PURRSENSE_KEY_PASSWORD` (Gradle properties or environment variables). Keystores are never committed. Without them, `assembleRelease` builds an unsigned APK.
+5. If Settings says Gemini Nano can be downloaded, tap **Download Gemini Nano** to fetch it.
 
 ### 5. Web
 
@@ -159,9 +163,11 @@ PurrSense is a screening aid, not a diagnosis. In this build:
 - **The safeguards were tuned on very few photos.** The face check's limits come from 16 photos of one kitten, and the "healthy cats over-alert" numbers come from a handful of cats. The owner questions follow general veterinary advice but a vet has not reviewed them.
 - **Cat recognition uses general-purpose image models.** They weren't trained to tell individual cats apart. Look-alike cats may be confused, and the 0.6 match threshold (`cat_id_min_similarity`) is a placeholder that hasn't been tuned.
 - **Mood is a rough reading** (positive, neutral, negative only).
+- **Android has no on-phone face check.** iOS stops photos with no usable face on the phone, before anything is uploaded. Android has no such check and sends the (resized) photo to the cloud whenever Gemini Nano isn't used.
+- **The Deep Check can run out of quota.** It uses `gemini-3.8-flash` (Remote Config `cloud_deep_model`), whose free tier the Android tester reported as 20 requests a day. It ran out during testing, and the app then shows "Deep Check was not available" with the first reading intact, as designed. A busy day of judging could do the same.
 - **iOS on-device AI is text-only.** Apple's on-device model can't read images, so the face reading always goes to the cloud (the cat crop only). On-device notes need an Apple Intelligence iPhone.
 - **Usual face and owner answers stay on one phone.** They are not synced and are lost if the app is deleted.
-- **Android is not at parity yet.** On `main` it has none of the safeguards above, still defaults to the +2 offset, has no on-device cat check, and sends the whole photo to the cloud when it falls back. The port is in progress (`android/ios-parity`).
+- **Android was tried on an emulator only.** On a Medium Phone emulator (API 37, no Gemini Nano) the face reading and care notes ran in the cloud and cat recognition (the MediaPipe embedding) ran on the device. It has not been run on a real phone or on a Gemini Nano phone, so the on-device AI path and the release build with Play Integrity are untested.
 - **The web app is not finished** and is not on `main`.
 - **iOS is compiled in CI and tried in the simulator.** The [iOS build workflow](.github/workflows/ios-build.yml) builds for the simulator with signing turned off. We have not confirmed an end-to-end run on a physical iPhone.
 - **AI needs an App Check token.** See above. Without one, only sample mode works.
