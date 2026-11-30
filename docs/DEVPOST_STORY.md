@@ -2,11 +2,12 @@
 DRAFT for the Devpost "About the project" box. Delete this comment block before pasting.
 
 Things still to settle before submitting. Each one is marked in the text with 🔶:
-  🔶 ANDROID  - which phones the video shows; the release APK
-  🔶 WEB      - details that depend on the web app landing
+  🔶 PHONES   - which phones the video shows
+  🔶 APK      - the release APK (probably none)
+  🔶 HOSTED   - the hosted web URL (planned at https://purrsense-19ddf.web.app)
   🔶 VIDEO    - the video link and what it shows
 Search for 🔶 and remove every marker (and the bracketed note) once it is settled.
-Facts here were checked against the code on main at 553b03b (iOS) on 30 Nov 2026.
+Facts here were checked against the code on main at 245a85c (iOS, Android and web) on 30 Nov 2026.
 -->
 
 ## Inspiration
@@ -34,7 +35,7 @@ PurrSense is a **screening aid, not a diagnosis**. It never names an illness or 
 The part we are proudest of is what the app refuses to do. A model that guesses is worse than no answer, so Aqil's rules sit around the AI as ordinary, explainable code:
 
 - **One photo is not enough to say "pain".** The same photo scored 2 on one run and 4 on another. So a first high score only asks for a **second photo**. Both must reach 4 for *Possible pain*; if they disagree the result is *Not confirmed*.
-- **No score for photos that can't be scored.** The grimace scale needs an awake cat facing the camera. The app says "face turned", "looks asleep", "grooming or eating", "face partly covered", "too blurred" or "face not visible" instead of inventing a number. Apple Vision checks the face on the phone first, so those photos are never uploaded.
+- **No score for photos that can't be scored.** The grimace scale needs an awake cat facing the camera. The app says "face turned", "looks asleep", "grooming or eating", "face partly covered", "too blurred" or "face not visible" instead of inventing a number. On iOS, Apple Vision checks the face on the phone first, so those photos are never uploaded. On the web, MediaPipe stops photos with no cat in the browser, and the model's own answer, checked by code, decides on the face. On Android the model's answer decides.
 - **A cat's usual face.** Some cats always look sleepy. The owner can set a cat's usual face, and only what goes *beyond* it counts.
 - **Questions for the owner.** When a cat looks unwell, a few yes/no questions (breathing, collapse, peeing, eating…) turn into one of four plain outcomes: go to a vet now, call your vet today, keep watching, or older photo. Fixed rules, so the same answers always give the same advice.
 - **A check on the words.** Small on-device models write odd things. Ours once wrote a letter, invented illnesses and took a cat called Latte for a coffee. A care note is shown only if it passes our checks; otherwise the app writes one from the facts. "What to do next" is always added by code, never by the model.
@@ -44,34 +45,38 @@ The part we are proudest of is what the app refuses to do. A model that guesses 
 **Firebase AI Logic hybrid inference** is the core.
 
 - **iOS (SwiftUI) is the complete app.** Apple's on-device Foundation Model is text-only, so we split the work: **Apple Vision** finds and crops the cat and makes the photo embedding on the phone; Gemini reads the face (only the cat crop is sent); and the care note and weekly trend run through a `HybridModel(primary: SystemLanguageModel, secondary: Gemini)` session, so they use **Apple Intelligence on the phone** and fall back to Gemini in the cloud. We have not verified the iOS AI path end to end on a physical iPhone; the video shows iOS in sample mode.
-- **Android (Kotlin, Jetpack Compose):** one hybrid model with `OnDeviceConfig(mode = InferenceMode.PREFER_ON_DEVICE)`. **Gemini Nano** reads the photo on supported phones and the same call falls back to cloud Gemini elsewhere; `response.inferenceSource` powers the trace. Cat recognition uses an on-device **MediaPipe** image embedder. It runs the same plain rules as iOS (two photos, usual face, unscorable photos, owner questions, care-note check) in Kotlin, in the same design, and has a sample mode like iOS. It doesn't have iOS's on-phone Apple Vision face check, so there the model's answer decides whether a photo can be scored. Debug builds use the App Check debug provider and release builds use Play Integrity. We have tried it on an emulator only (face reading and care notes in the cloud, cat recognition on the device), not on a real phone or a Gemini Nano phone. 🔶 ANDROID [Which phones the video shows is still open; say it here when the video is made.]
-- **Web (React):** 🔶 WEB [A web version is in progress. Say what it does and how it uses Firebase once it lands, or cut this bullet.]
+- **Android (Kotlin, Jetpack Compose):** one hybrid model with `OnDeviceConfig(mode = InferenceMode.PREFER_ON_DEVICE)`. **Gemini Nano** reads the photo on supported phones and the same call falls back to cloud Gemini elsewhere; `response.inferenceSource` powers the trace. Cat recognition uses an on-device **MediaPipe** image embedder. It runs the same plain rules as iOS (two photos, usual face, unscorable photos, owner questions, care-note check) in Kotlin, in the same design, and has a sample mode like iOS. It doesn't have iOS's on-phone Apple Vision face check, so there the model's answer decides whether a photo can be scored. Debug builds use the App Check debug provider and release builds use Play Integrity. We have tried it on an emulator only (face reading and care notes in the cloud, cat recognition on the device), not on a real phone or a Gemini Nano phone. 🔶 PHONES [Which phones the video shows is still open; say it here when the video is made.]
+- **Web (React + Vite):** **MediaPipe** runs in the browser: an EfficientDet-Lite0 detector checks there is a cat and crops it, and the same MobileNet-V3 embedder as Android makes the photo embedding, so the vectors match. Gemini in the cloud reads the face from the crop only. The care note and weekly trend use Firebase AI Logic with `PREFER_ON_DEVICE`: **Gemini Nano in Chrome** writes them when the browser has it, and cloud Gemini otherwise, with `inferenceSource` driving the trace. The same plain rules are ported to TypeScript with unit tests. App Check uses **reCAPTCHA Enterprise** on the hosted build; the debug provider exists only in local development and is never in the production build. Adding `?sample` to the URL opens a sample mode. We have not yet seen Gemini Nano run in Chrome, and the hosted build is 🔶 HOSTED [not deployed yet; add the URL, planned at https://purrsense-19ddf.web.app, or say it isn't live].
 - **Escalation is a rule, not a vibe:** the Deep Check runs when the pain score reaches the threshold $\tau$ (default 4, the published cutoff, in **Remote Config**) or when visible signs are reported. The score is the five grimace parts minus the cat's usual face.
 - **App Check** protects AI Logic, **anonymous Authentication** removes sign-up friction, and **Cloud Firestore** stores per-cat results with offline caching and per-user security rules. **The photo itself is never stored in the cloud.**
-- Built with Claude Code, Android Studio, Xcode and Firebase Agent Skills.
+- Built with Claude Code, Android Studio and Xcode.
 
 ## Challenges we ran into
 
 - **Different on-device abilities per platform.** Gemini Nano on Android can see images; Apple's model can't (yet). We redesigned the iOS pipeline around Apple Vision plus on-device text steps instead of forcing one architecture onto both.
-- **Our own safety margin backfired.** Research says Gemini scores cat pain low, so we first added 2 points to every score. Testing showed healthy cats were flagged as possible pain on 7–67% of photos. We removed the margin (it is now 0) and added the two-photo rule and the cat's usual face instead. The honest result: fewer false alarms, but the model can still miss mild pain.
+- **Our own safety margin backfired.** Research says Gemini scores cat pain low, so we first added 2 points to every score. On our healthy test cat Laila, that ended 42% of two-photo scans as possible pain (19% at 0, 9% once her usual face was set). We removed the margin (it is now 0) and added the two-photo rule and the cat's usual face instead. The honest result: fewer false alarms, but the model can still miss mild pain.
 - **Small models misbehave.** On-device requests are capped around 4k tokens, and the model sometimes breaks the JSON format or writes nonsense. We added a lenient parser, an automatic retry and the note check.
 - **Free-tier quota.** The Deep Check's cloud model allows about 20 requests a day on the free tier (as the Android tester reported). It ran out during testing, so the app shows "Deep Check was not available" and keeps the first reading, as designed.
 - **Responsible health claims.** We framed PurrSense as screening, not diagnosis: score added up in code, "no score" when a photo can't be scored, and a clear "contact your vet" path.
-- **App Check and a public judging period.** Firebase AI Logic requires App Check and our project enforces it, so each device needs a registered token for AI calls, and we don't publish debug tokens (anyone holding one can call our project). Judges can try real AI on the hosted web page 🔶 WEB and a release Android APK 🔶 ANDROID. **The demo video shows real on-device and cloud runs on Android and web, and shows the iOS app's design and flow in sample mode (canned results, not real AI)** 🔶 VIDEO. On iOS the app runs from source in a no-setup sample mode. [Edit to match the final video and what is live when we submit; nothing can change after the deadline, and the iOS plan may change.]
+- **App Check and a public judging period.** Firebase AI Logic requires App Check and our project enforces it, so each device needs a registered token for AI calls, and we don't publish debug tokens (anyone holding one can call our project). Judges can try real AI on the hosted web page 🔶 HOSTED [add the URL, or cut this if it isn't live] and a release Android APK 🔶 APK [probably none; cut this if there is no APK]. **What we have checked with real AI: Android on an emulator, where the face reading ran in the cloud and cat recognition ran on the device. Nobody on the team has seen Gemini Nano run on any platform yet.** The iOS app's design and flow are shown in sample mode (canned results, not real AI). 🔶 VIDEO [Reword to say exactly what the final video shows.] On iOS the app runs from source in a no-setup sample mode. [Edit to match the final video and what is live when we submit; nothing can change after the deadline, and the iOS plan may change.]
 
 ## Accomplishments that we're proud of
 
 - A hybrid AI app where the plain rules around the model matter as much as the model
-- Two very different on-device models (Gemini Nano and Apple Intelligence) designed behind one Firebase approach (the iOS path is not yet verified on a phone)
+- Two very different on-device models (Gemini Nano and Apple Intelligence) designed behind one Firebase approach (neither on-device path has been verified on a real device yet)
 - Grounded in a published veterinary pain scale rather than an invented "sick score"
 - The TwoBrain trace makes hybrid AI visible to non-technical users
 - We say what the app can't do, including where it was tuned on very few photos (see the README's *Known limitations*)
 
 ## Pre-existing work and credits
 
-- **Bundled model:** `mobilenet_v3_small.tflite`, a MobileNet-V3 Small image embedder used through Google's **MediaPipe** Image Embedder (Apache-2.0). We did not train it. It is a general-purpose model, used for cat recognition on Android. It is third-party work we included, not something we made.
-- **Libraries and services:** Firebase SDKs, MediaPipe Tasks, Apple Vision and Foundation Models, Gemini through Firebase AI Logic.
-- **Sample photos:** four free-to-reuse photos from Wikimedia Commons (CC0 or public domain), used only in the iOS sample mode. Authors and links are in [`ios/PurrSense/SamplePhotos/CREDITS.md`](https://github.com/msyxhmx/PurrSense/blob/main/ios/PurrSense/SamplePhotos/CREDITS.md). The cats and readings in sample mode are made up.
+All our own code was written during the submission period. Third-party work we included, not something we made:
+
+- **Bundled model:** `mobilenet_v3_small.tflite`, a MobileNet-V3 Small image embedder from Google's **MediaPipe** (Apache-2.0). We did not train it. It is a general-purpose model, used for cat recognition on Android and web (the same file is bundled in both apps).
+- **Model loaded at run time (web):** Google's MediaPipe **EfficientDet-Lite0** object detector (trained on COCO; Apache-2.0), fetched from Google's MediaPipe model storage the first time a photo is checked. We use its "cat" class. We did not train it.
+- **MediaPipe WASM runtime (web):** from the `@mediapipe/tasks-vision` npm package (Apache-2.0), copied into the web build.
+- **Libraries and services:** Firebase SDKs, MediaPipe Tasks, React and Vite, Apple Vision and Foundation Models, Gemini through Firebase AI Logic.
+- **Sample photos:** four free-to-reuse photos from Wikimedia Commons (CC0 or public domain), used only in sample mode. Authors and links are in [`ios/PurrSense/SamplePhotos/CREDITS.md`](https://github.com/msyxhmx/PurrSense/blob/main/ios/PurrSense/SamplePhotos/CREDITS.md). The cats and readings in sample mode are made up.
 - **Feline Grimace Scale:** Evangelista et al., *Scientific Reports*, 2019.
 
 ## What we learned
@@ -100,4 +105,4 @@ The part we are proudest of is what the app refuses to do. A model that guesses 
 **Try it:** [`docs/TESTING.md`](https://github.com/msyxhmx/PurrSense/blob/main/docs/TESTING.md) has the steps. 🔶 VIDEO [Add the YouTube link here.]
 
 ### Built with (tags)
-`firebase` · `firebase-ai-logic` · `hybrid-inference` · `gemini` · `gemini-nano` · `apple-foundation-models` · `apple-intelligence` · `on-device-ai` · `firebase-app-check` · `firebase-authentication` · `cloud-firestore` · `firebase-remote-config` · `kotlin` · `jetpack-compose` · `android` · `swift` · `swiftui` · `ios` · `apple-vision` · `mediapipe` · `claude-code` · `android-studio` · `xcode` · `firebase-agent-skills`
+`firebase` · `firebase-ai-logic` · `hybrid-inference` · `gemini` · `gemini-nano` · `apple-foundation-models` · `apple-intelligence` · `on-device-ai` · `firebase-app-check` · `firebase-authentication` · `cloud-firestore` · `firebase-remote-config` · `kotlin` · `jetpack-compose` · `android` · `swift` · `swiftui` · `ios` · `apple-vision` · `mediapipe` · `web` · `react` · `vite` · `typescript` · `chrome-built-in-ai` · `recaptcha-enterprise` · `firebase-hosting` · `claude-code` · `android-studio` · `xcode`
