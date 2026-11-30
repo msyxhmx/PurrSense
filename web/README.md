@@ -42,8 +42,13 @@ Firestore documents are written through `src/core/firestoreDoc.ts`, which keeps 
 
 ## Live mode setup (Firebase console, project `purrsense-19ddf`)
 
-1. **Register the web app.** Project settings > General > Your apps > Add app > Web. Name it "PurrSense web" and tick Firebase Hosting. Copy the `firebaseConfig` values into `web/.env.local` using the names in `.env.example`.
+App Check follows `docs/JUDGE_ACCESS.md`, section 4.1: reCAPTCHA Enterprise for the hosted build, the debug provider only under `npm run dev`. The production build never contains the debug token.
+
+1. **Register the web app.** Firebase console > Project settings > General > Your apps > Add app > Web. Name it "PurrSense web" and tick Firebase Hosting. Copy the `firebaseConfig` values into `web/.env.local` using the names in `.env.example`.
 2. **Anonymous sign-in.** Authentication > Sign-in method: check Anonymous is enabled (iOS and Android already use it).
-3. **App Check debug token for local runs.** AI Logic enforces App Check. Run `npm run dev`, open the app in live mode and look in the browser console for `App Check debug token: …`. Then App Check > Apps > the web app > ⋮ > Manage debug tokens > Add, and paste it. Don't commit or share the token.
-4. **reCAPTCHA for the hosted build.** Create a reCAPTCHA v3 key at https://www.google.com/recaptcha/admin with the hosting domains (`purrsense-19ddf.web.app`, `purrsense-19ddf.firebaseapp.com`, `localhost`). In App Check > Apps > the web app, register it with the reCAPTCHA provider and the secret key. Put the site key in `VITE_RECAPTCHA_SITE_KEY`.
-5. **Deploy** (not done yet): `npm run build`, then `firebase deploy --only hosting` from the repo root.
+3. **Debug token, for local runs only.** Run `npm run dev` and open the app. The browser console prints `App Check debug token: …`. Then go to App Check > Apps > the web app > ⋮ > Manage debug tokens > Add, and paste it. Put the same token in `VITE_APPCHECK_DEBUG_TOKEN` in `.env.local` so it stays the same. Don't commit or share it.
+4. **reCAPTCHA Enterprise key, for the hosted build.**
+   - In the Google Cloud console, with project `purrsense-19ddf` selected, open https://console.cloud.google.com/security/recaptcha and enable the reCAPTCHA Enterprise API if asked. If it asks for a billing account, stop and tell the team: the plan is to stay on Spark.
+   - Create key: display name "PurrSense web", platform Website, domains `purrsense-19ddf.web.app` and `purrsense-19ddf.firebaseapp.com`. Leave "Use checkbox challenge" unticked. **Do not add `localhost`.** Copy the key ID into `VITE_RECAPTCHA_ENTERPRISE_KEY`.
+   - Firebase console > Security > App Check > Apps: on the PurrSense web row click Register, choose reCAPTCHA Enterprise, paste the key ID, keep the 1-hour token lifetime, Save.
+5. **Deploy** (not done yet): `npm run build`, then `firebase deploy --only hosting` from the repo root. Test the hosted URL in a normal window, then check App Check > APIs for verified AI Logic requests.

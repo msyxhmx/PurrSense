@@ -2,7 +2,7 @@
 // Loaded only when the build has a Firebase config (see env.ts), so sample mode never touches Firebase.
 
 import { initializeApp, type FirebaseApp } from 'firebase/app'
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check'
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import { getAuth, signInAnonymously } from 'firebase/auth'
 import {
   collection, doc, getDocs, initializeFirestore, limit, orderBy, persistentLocalCache, query, setDoc, type Firestore,
@@ -11,7 +11,7 @@ import { fetchAndActivate, getRemoteConfig, getValue } from 'firebase/remote-con
 import { defaultConfig, type AppConfig, type Cat } from '../core/models'
 import { catFromDoc, catToDoc, readingFromDoc, readingToDoc } from '../core/firestoreDoc'
 import type { DataStore } from '../core/services'
-import { firebaseConfig, recaptchaSiteKey } from './env'
+import { firebaseConfig, recaptchaEnterpriseKey } from './env'
 
 declare global {
   // eslint-disable-next-line no-var
@@ -23,12 +23,17 @@ let app: FirebaseApp | null = null
 export function firebaseApp(): FirebaseApp {
   if (app) return app
   app = initializeApp(firebaseConfig as Required<typeof firebaseConfig>)
-  // AI Logic enforces App Check. On localhost (or with no site key) the SDK prints a debug token to the
-  // console once; register it under App Check > Apps > Manage debug tokens. The token itself is never logged here.
-  const local = ['localhost', '127.0.0.1'].includes(location.hostname)
-  if (local || !recaptchaSiteKey) self.FIREBASE_APPCHECK_DEBUG_TOKEN = true
+  // AI Logic enforces App Check, so this runs before any AI client is made (docs/JUDGE_ACCESS.md, 4.1).
+  if (import.meta.env.DEV) {
+    // Local development only: the debug provider. The token lives in the gitignored .env.local
+    // (VITE_APPCHECK_DEBUG_TOKEN). Left empty, the SDK prints a new token to the console once, to
+    // register under App Check > Apps > Manage debug tokens. This branch is not in the production build.
+    self.FIREBASE_APPCHECK_DEBUG_TOKEN = (import.meta.env.VITE_APPCHECK_DEBUG_TOKEN as string | undefined) || true
+  } else if (!recaptchaEnterpriseKey) {
+    console.warn('[PurrSense] No VITE_RECAPTCHA_ENTERPRISE_KEY in this build: AI calls will be refused by App Check.')
+  }
   initializeAppCheck(app, {
-    provider: new ReCaptchaV3Provider(recaptchaSiteKey || 'debug-only'),
+    provider: new ReCaptchaEnterpriseProvider(recaptchaEnterpriseKey || 'debug-provider-only'),
     isTokenAutoRefreshEnabled: true,
   })
   return app
