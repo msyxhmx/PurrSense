@@ -16,9 +16,6 @@ targets:
     sources:
       - path: PurrSense
         excludes: ["SamplePhotos/CREDITS.md"]
-    resources:
-      - path: PurrSense/GoogleService-Info.plist
-        optional: true
     info:
       path: PurrSense/Info.plist
       properties:
