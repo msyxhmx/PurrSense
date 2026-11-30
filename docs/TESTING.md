@@ -71,11 +71,11 @@ What to look for: the score is added up in code; the app asks for a second photo
 
 ## AI access (real scans)
 
-Judges may judge from the text, images and video alone, and the **demo video shows real on-device and cloud runs on every platform** (🔶 [check this is true of the final video]). To try the real AI yourself, there are two ways:
+Judges may judge from the text, images and video alone. 🔶 [The video isn't made yet, and the iOS plan may change; check this against the final video.] **The demo video shows real on-device and cloud runs on Android and web, and shows the iOS app's design and flow in sample mode (canned results, not real AI).** To try the real AI yourself, there are two ways:
 
 - **Web (hosted):** open 🔶 `<HOSTED URL>` in a normal browser (not localhost). Nothing to sign in to. 🔶 [Only once the web app is deployed and App Check is registered for it.]
 - **Android (release APK):** install the APK from 🔶 `<APK LINK>` on a **physical phone with Google Play services**. Emulators are not supported by the integrity check. You may need to allow "install unknown apps" for your browser or file manager. 🔶 [Only once the real-phone test has passed; if it fails, delete this bullet.]
-- **iOS:** run it from source in **sample mode** (steps above), which needs no setup and shows the whole flow with canned results. Real iOS AI runs on a device the team has registered, and is shown in the video. The iOS Simulator cannot run the real AI. We are not providing a TestFlight link.
+- **iOS:** run it from source in **sample mode** (steps above), which needs no setup and shows the whole flow and design with canned results. Sample mode is not real AI, and real iOS AI is not demonstrated in the video. It only runs on a device the team has registered with an App Check debug token. The iOS Simulator cannot run the real AI. We are not providing a TestFlight link.
 
 PurrSense protects its Gemini calls with Firebase App Check, so the real AI features only work on genuine devices, our hosted page, or a device whose debug token the team has registered. **We don't publish debug tokens**, and no keys are needed. If the AI does not respond, the app shows "That photo could not be read. Check your connection and try again."
 
