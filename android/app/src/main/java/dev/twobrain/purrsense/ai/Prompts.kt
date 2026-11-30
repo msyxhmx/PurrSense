@@ -1,17 +1,18 @@
 package dev.twobrain.purrsense.ai
 
 import dev.twobrain.purrsense.data.Cat
+import dev.twobrain.purrsense.data.NoteCheck
 import dev.twobrain.purrsense.data.QuickRead
 
 /**
- * Prompts are kept short on purpose: on-device requests are limited to ~4000 tokens in and
- * outputs over 256 tokens are discouraged. Keep in sync with /shared/prompts.md and the iOS app.
+ * Keep in sync with ios/PurrSense/AI/Prompts.swift and /shared/prompts.md.
+ * Short on purpose: on-device requests are limited to ~4000 tokens.
  */
 object Prompts {
 
     const val QUICK_READ = """You are a feline behaviour assistant. Look at the cat photo.
 Reply with ONLY one JSON object, no markdown:
-{"cat":bool,"face_visible":bool,"appearance":"coat colour, pattern, eye colour, marks (max 15 words)",
+{"cat":bool,"face_visible":bool,"state":"awake|asleep|grooming|eating","covered":bool,"blurred":bool,"appearance":"coat colours, hair length, pattern, marks on face and body (max 15 words). No eye colour, age, sex or breed",
 "mood":"positive|neutral|negative",
 "mood_confidence":0.0-1.0,
 "fgs":{"ears":0-2,"eyes":0-2,"muzzle":0-2,"whiskers":0-2,"head":0-2},
@@ -22,6 +23,9 @@ eyes: 0 open, 2 squinted/closed tight.
 muzzle: 0 relaxed round, 2 tense elliptical.
 whiskers: 0 loose curved, 2 straight and pulled forward.
 head: 0 above shoulder line, 2 below shoulders or tilted down.
+face_visible: false unless both eyes and the nose face the camera.
+state: asleep only if relaxed or curled with closed eyes. covered: true only if bars, wire, a cup or a hand is between the camera and the face. Wire behind the cat does not count.
+blurred: motion blur or focus makes the eyes or muzzle unreliable.
 Mood: positive = relaxed, content or playful; neutral = calm, alert or sleepy, no clear sign;
 negative = fearful, anxious, irritated or uncomfortable.
 If no cat face is visible set cat/face_visible false and scores 0. Use [] if no signs."""
@@ -35,18 +39,28 @@ If no cat face is visible set cat/face_visible false and scores 0. Use [] if no 
         append("Use unknown if no cat clearly matches.")
     }
 
-    fun careNote(name: String, read: QuickRead, threshold: Int, painOffset: Int): String = buildString {
-        appendLine("Write a warm, plain-English note (max 3 sentences) to the owner of $name.")
-        appendLine("Mood: ${read.mood} (confidence ${"%.0f".format(read.moodConfidence * 100)}%).")
+    /**
+     * Facts in words, so the small on-device model has no scores to misread. The result is checked
+     * by [NoteCheck] before anyone sees it.
+     */
+    fun careNote(name: String, read: QuickRead): String {
         val g = read.fgs
-        val score = g.painScore(painOffset)
-        appendLine("Pain score $score/10 (ears ${g.ears}, eyes ${g.eyes}, muzzle ${g.muzzle}, whiskers ${g.whiskers}, head ${g.head}, +$painOffset safety margin).")
-        if (read.signs.isNotEmpty()) appendLine("Visible signs: ${read.signs.joinToString()}.")
-        appendLine("Explain what the expression suggests and one practical tip.")
-        if (score >= threshold || read.signs.isNotEmpty()) {
-            appendLine("The score is at or above the pain threshold of $threshold: recommend contacting a vet.")
+        val anyCat = name == NoteCheck.ANY_CAT
+        val who = if (anyCat) "a pet cat" else "a pet cat whose name is \"$name\""
+        val call = if (anyCat) "your cat" else name
+        val seen = buildList {
+            if (g.ears > 0) add(if (g.ears > 1) "ears flat and turned out" else "ears slightly apart")
+            if (g.eyes > 0) add(if (g.eyes > 1) "eyes squeezed" else "eyes partly closed")
+            if (g.muzzle > 0) add(if (g.muzzle > 1) "a tense muzzle" else "a slightly tense muzzle")
+            if (g.whiskers > 0) add("straight whiskers")
+            if (g.head > 0) add("head held low")
         }
-        append("Never give a diagnosis or medication advice.")
+        return buildString {
+            append("Describe one photo of $who. $call is an animal.\n")
+            append("Face: ${if (seen.isEmpty()) "relaxed, nothing unusual" else seen.joinToString(", ")}.\n")
+            append("Write one short plain sentence about $call's face, using only these facts. ")
+            append("Start with ${if (anyCat) "Your cat" else name}. No he, she or it. No advice, cause or illness.")
+        }
     }
 
     const val DEEP_CHECK = """You are assisting a cat owner (not a vet) with a careful visual wellbeing screen.
@@ -58,10 +72,10 @@ Reply with ONLY JSON:
 "findings":["short observations"],"summary":"2-3 sentences for the owner, no diagnosis"}
 Be conservative: photo-based screening cannot rule anything out."""
 
-    fun trend(name: String, lines: List<String>, threshold: Int): String = buildString {
-        appendLine("Summarise $name's recent wellbeing for the owner in max 3 sentences.")
-        appendLine("Readings (newest first): ")
-        lines.forEach { appendLine("- $it") }
-        append("Mention any trend in mood or pain score. Suggest a vet visit only if scores are rising or >= $threshold. No diagnosis.")
+    fun trend(name: String, lines: List<String>): String = buildString {
+        append("These are photo checks of a pet cat whose name is \"$name\", newest first. $name is an animal.\n")
+        lines.forEach { append("- $it\n") }
+        append("Write one short plain sentence about how $name's pain score changed. 0 is none, 10 is most. ")
+        append("Start with $name. No he, she or it. No advice, cause or illness.")
     }
 }

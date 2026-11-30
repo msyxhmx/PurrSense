@@ -4,3 +4,7 @@ local.properties
 .idea/
 *.iml
 app/google-services.json
+# Release keystores stay on your machine.
+*.jks
+*.keystore
+.kotlin/

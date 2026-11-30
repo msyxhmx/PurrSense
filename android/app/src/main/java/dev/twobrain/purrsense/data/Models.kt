@@ -2,6 +2,7 @@ package dev.twobrain.purrsense.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /** Where a step of the pipeline actually ran. Shown to the user as a badge. */
 enum class Brain { ON_DEVICE, CLOUD, RULES }
@@ -38,12 +39,34 @@ data class Grimace(
 
     /**
      * Pain score used for the alert: the raw total plus a correction for Gemini under-scoring.
-     * A Sci Rep 2025 study found chatbots score FGS pain too low (Gemini 1.5 Pro about 2.4/10
-     * low), so a cat truly at 5 would often miss the >= 4 alert. The offset comes from Remote
-     * Config (`gemini_pain_offset`) and is an interim fix until a landmark-based scorer replaces
-     * Gemini (see docs/RESEARCH_HANDOFF.md).
+     * The offset comes from Remote Config (`gemini_pain_offset`). It was 2 (Sci Rep 2025: Gemini
+     * under-scores FGS pain); 0 since 30 Nov 2026, when +2 made healthy cats read as possible
+     * pain on 7-67% of photos.
      */
     fun painScore(offset: Int): Int = (total + offset).coerceIn(0, 10)
+
+    /** The five scores for Firestore: whole numbers 0-2, as firestore.rules requires. */
+    fun asMap(): Map<String, Int> = mapOf(
+        "ears" to ears.coerceIn(0, 2), "eyes" to eyes.coerceIn(0, 2), "muzzle" to muzzle.coerceIn(0, 2),
+        "whiskers" to whiskers.coerceIn(0, 2), "head" to head.coerceIn(0, 2),
+    )
+
+    /** Each score less the cat's usual one, never below 0. See [UsualFace]. */
+    fun beyond(usual: Grimace?): Grimace = usual?.let { u ->
+        Grimace(
+            ears = (ears - u.ears).coerceAtLeast(0), eyes = (eyes - u.eyes).coerceAtLeast(0),
+            muzzle = (muzzle - u.muzzle).coerceAtLeast(0), whiskers = (whiskers - u.whiskers).coerceAtLeast(0),
+            head = (head - u.head).coerceAtLeast(0),
+        )
+    } ?: this
+
+    companion object {
+        fun fromMap(m: Map<*, *>?): Grimace? {
+            if (m.isNullOrEmpty()) return null
+            fun s(k: String) = (m[k] as? Number)?.toInt() ?: 0
+            return Grimace(s("ears"), s("eyes"), s("muzzle"), s("whiskers"), s("head"))
+        }
+    }
 }
 
 /**
@@ -97,6 +120,14 @@ data class QuickRead(
     @SerialName("mood_confidence") val moodConfidence: Double = 0.0,
     val fgs: Grimace = Grimace(),
     val signs: List<String> = emptyList(),
+    /** "awake", "asleep", "grooming" or "eating". */
+    val state: String = "awake",
+    /** Something in front of the face. */
+    val covered: Boolean = false,
+    /** Too blurred to score. */
+    val blurred: Boolean = false,
+    /** On-device embedding of the photo; not part of the model's JSON. */
+    @Transient val embedding: List<Float> = emptyList(),
 )
 
 /** Output of the "Who" step. */
@@ -115,22 +146,29 @@ data class DeepCheck(
     val summary: String = "",
 )
 
-/** What gets stored in Firestore. The photo itself is never uploaded or stored in the cloud. */
+/** A saved reading. The photo itself is never uploaded or stored in the cloud. */
 data class Reading(
     val id: String = "",
-    val catId: String = "unknown",
+    val catId: String = Limits.UNKNOWN_CAT,
     val mood: String = "unknown",
     val moodConfidence: Double = 0.0,
     val grimaceTotal: Int = 0,        // raw model total
-    val painScore: Int = 0,           // grimaceTotal + pain offset, used for the alert
-    val grimace: Map<String, Int> = emptyMap(),
+    val painScore: Int = 0,           // what goes beyond the usual face + pain offset, used for the alert
+    val grimace: Grimace? = null,
     val signs: List<String> = emptyList(),
     val careNote: String = "",
     val deepUrgency: String? = null,
     val deepSummary: String? = null,
-    val brains: Map<String, String> = emptyMap(), // step -> ON_DEVICE / CLOUD
+    val brains: Map<String, String> = emptyMap(), // step -> ON_DEVICE / CLOUD / RULES
     val createdAt: Long = System.currentTimeMillis(),
-)
+    /** Set on this phone when the photo should not have been scored. */
+    val notScored: NotScored? = null,
+) {
+    val check: PhotoCheck get() = PhotoCheck.fromSteps(brains.keys)
+    /** Points taken off for the cat's usual face. */
+    val usualTaken: Int get() = UsualFace.taken(brains.keys)
+    fun verdict(threshold: Int) = Verdict.of(painScore, threshold, signs, check)
+}
 
 /** Full in-memory result for the result screen. */
 data class Analysis(
@@ -141,8 +179,58 @@ data class Analysis(
     val trace: List<TraceStep>,
     val alertThreshold: Int,
     val painOffset: Int,
+    /** Whether a second photo backs this one, and what the first scored. */
+    val check: PhotoCheck = PhotoCheck.SINGLE,
+    val firstScore: Int? = null,
+    /** The cat's usual face, set by its owner; only what goes beyond it counts. */
+    val usual: Grimace? = null,
 ) {
     /** The Deep Check's scores win when it ran. */
     val grimace: Grimace get() = deep?.fgs ?: quick.fgs
-    val painScore: Int get() = grimace.painScore(painOffset)
+    val counted: Grimace get() = grimace.beyond(usual)
+    val usualTaken: Int get() = grimace.total - counted.total
+    val painScore: Int get() = counted.painScore(painOffset)
+    val verdict: Verdict get() = Verdict.of(painScore, alertThreshold, quick.signs, check)
 }
+
+/** What a reading says. Visible signs alone are not a pain score, and one high photo is not yet pain. */
+enum class Verdict(val title: String, val short: String) {
+    CALM("No strong pain signs", "Looks fine"),
+    SIGNS("Something to check", "Check signs"),
+    UNSURE("Not confirmed", "Not confirmed"),
+    PAIN("Possible pain", "Possible pain");
+
+    companion object {
+        fun of(painScore: Int, threshold: Int, signs: List<String>, check: PhotoCheck): Verdict = when {
+            painScore >= threshold -> if (check == PhotoCheck.AGREE) PAIN else UNSURE
+            check == PhotoCheck.DISAGREE -> UNSURE
+            signs.isEmpty() -> CALM
+            else -> SIGNS
+        }
+    }
+}
+
+/** The limits in firebase/firestore.rules. A longer value would be refused by the server. */
+object Limits {
+    const val NAME = 50
+    const val APPEARANCE = 500
+    const val EMBEDDING = 2048
+    const val MOOD = 20
+    const val SIGNS = 20
+    const val NOTE = 2000
+    const val URGENCY = 20
+    const val BRAINS = 10
+    /** The catId that readings of unmatched cats are saved under. */
+    const val UNKNOWN_CAT = "unknown"
+}
+
+/** Values tunable from Firebase Remote Config without shipping a new build. */
+data class AppConfig(
+    val cloudQuickModel: String = "gemini-3.5-flash-lite",
+    val cloudDeepModel: String = "gemini-3.8-flash",
+    val grimaceThreshold: Int = 4,
+    /** Points added to Gemini's grimace total before the alert check. 0 since 30 Nov 2026. */
+    val painOffset: Int = 0,
+    /** Minimum cosine similarity for a photo match; below it the cat counts as unknown. */
+    val catIdMinSimilarity: Double = 0.6,
+)
