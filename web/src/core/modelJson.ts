@@ -46,6 +46,17 @@ function parseObject(text: string | null | undefined): Obj | null {
 
 class Unreadable extends Error {}
 
+/** Swift's trimmingCharacters(in: .whitespaces): spaces and tabs, not line breaks. */
+const trimSpaces = (s: string) => s.replace(/^[\t\p{Zs}]+|[\t\p{Zs}]+$/gu, '')
+
+/** Swift's Double(String): a decimal or hex number, or inf / nan. null when it is neither. */
+function swiftDouble(s: string): number | null {
+  if (/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(s)) return Number(s)
+  if (/^[+-]?0[xX]/.test(s)) return Number.NaN // hex floats: rare enough to count as unreadable
+  if (/^[+-]?(inf|infinity|nan)$/i.test(s)) return Number.NaN
+  return null
+}
+
 /**
  * 1, 1.0, "1" and "1.4" all read as 1, and a missing score reads as 0. Anything else ("unclear",
  * null, "high", NaN) throws: reading it as 0 would hide pain, so the whole answer is unreadable.
@@ -55,7 +66,7 @@ export function lenientScore(o: Obj, key: string): number {
   const v = o[key]
   let d: number | null = null
   if (typeof v === 'number') d = v
-  else if (typeof v === 'string' && v.trim() !== '') d = Number(v.trim())
+  else if (typeof v === 'string') d = swiftDouble(trimSpaces(v))
   if (d === null || !Number.isFinite(d)) throw new Unreadable(`Unreadable grimace score: ${key}`)
   // Swift's .rounded() rounds half away from zero.
   return Math.sign(d) * Math.round(Math.abs(d))
@@ -65,8 +76,8 @@ export function lenientDouble(o: Obj, key: string, fallback = 0): number {
   const v = o[key]
   if (typeof v === 'number' && Number.isFinite(v)) return v
   if (typeof v === 'string') {
-    const d = Number(v.trim())
-    if (v.trim() !== '' && Number.isFinite(d)) return d
+    const d = swiftDouble(trimSpaces(v))
+    if (d !== null && !Number.isNaN(d)) return d
   }
   return fallback
 }
@@ -76,7 +87,7 @@ export function lenientFlag(o: Obj, key: string): boolean {
   const v = o[key]
   if (typeof v === 'boolean') return v
   if (typeof v === 'number') return v === 1
-  if (typeof v === 'string') return ['yes', 'y', 'true', '1'].includes(v.trim().toLowerCase())
+  if (typeof v === 'string') return ['yes', 'y', 'true', '1'].includes(trimSpaces(v).toLowerCase())
   return false
 }
 
@@ -84,7 +95,7 @@ const noneWords = new Set(['', 'none', 'no', 'n/a', 'na', 'null', '[]'])
 
 /** A list of strings; a single string becomes a one-item list, and "none" becomes empty. */
 export function lenientList(o: Obj, key: string): string[] {
-  const keep = (s: string) => !noneWords.has(s.trim().toLowerCase())
+  const keep = (s: string) => !noneWords.has(trimSpaces(s).toLowerCase())
   const v = o[key]
   if (Array.isArray(v)) {
     if (!v.every((x) => x === null || typeof x === 'string')) return []

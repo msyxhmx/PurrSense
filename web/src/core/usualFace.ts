@@ -35,10 +35,9 @@ export const UsualFace = {
 
   taken(steps: string[]): number {
     for (const s of steps) {
-      if (s.startsWith(STEP_PREFIX)) {
-        const n = Number(s.slice(STEP_PREFIX.length))
-        if (Number.isInteger(n)) return n
-      }
+      // Swift's Int(_:) reads only an optional sign and digits: "", "1.0", "1e1" and " 1" are skipped.
+      const rest = s.startsWith(STEP_PREFIX) ? s.slice(STEP_PREFIX.length) : null
+      if (rest !== null && /^[+-]?\d+$/.test(rest)) return Number(rest)
     }
     return 0
   },

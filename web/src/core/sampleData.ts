@@ -3,12 +3,14 @@
 // Nothing here is a real reading, and the app says "Sample data" wherever it is used.
 
 import {
-  analysisGrimace, analysisPainScore, analysisUsualTaken, beyond, defaultConfig, Escalation, grimace, grimaceTotal, Limits, painScore, emptyQuickRead,
+  analysisGrimace, analysisPainScore, analysisUsualTaken, defaultConfig, Escalation, grimace, grimaceTotal, Limits, painScore, emptyQuickRead,
   type Analysis, type AppConfig, type Brain, type Cat, type DeepCheck, type Grimace, type QuickRead, type Reading, type TraceStep,
 } from './models'
 import type { NotScored } from './scorability'
 import { sleep, type BrainService, type ChromeAI, type DataStore, type ScanPhoto } from './services'
 import { UsualFace } from './usualFace'
+import { storage } from './storage'
+import { brainsMap } from './trace'
 import { NotScoredStore } from './scorability'
 
 export const SampleCats: Cat[] = [
@@ -61,6 +63,7 @@ export function sampleReadings(catId: string, now = Date.now()): Reading[] {
       r.grimace = grimace(2, 1, 1, 1, 0)
       r.grimaceTotal = 5
       r.usualTaken = 1
+      r.brains = sampleBrains(catId, 4, true, 1, true)
       r.deepUrgency = 'vet_soon'
       r.deepSummary = 'Several signs of discomfort together. Worth a vet visit this week.'
       r.careNote = "Kopi's ears are turned out and the face looks tense. Keep Kopi somewhere quiet and contact your vet."
@@ -84,7 +87,24 @@ function reading(catId: string, createdAt: number, daysAgo: number, score: numbe
     deepUrgency: score >= 5 ? 'vet_soon' : undefined,
     deepSummary: score >= 5 ? 'Ears turned outwards and partly closed eyes. Worth a vet visit this week.' : undefined,
     createdAt, check: score >= 4 ? 'agree' : 'single', usualTaken: 0,
+    brains: sampleBrains(catId, score, signs.length > 0, 0, score >= 5),
   }
+}
+
+/** The steps a sample reading is saved with, as a real one would be (no timings are saved). */
+function sampleBrains(catId: string, score: number, signs: boolean, usualTaken: number, deep: boolean): Record<string, Brain> {
+  const b: Record<string, Brain> = {
+    'Cat check + crop (MediaPipe)': 'ON_DEVICE',
+    'See (mood + grimace)': 'CLOUD',
+    'Photo embedding (MediaPipe)': 'ON_DEVICE',
+  }
+  b[catId === Limits.unknownCat ? 'Who (photo match 0.41)' : 'Who (photo match 0.87)'] = 'ON_DEVICE'
+  b['Care note'] = 'ON_DEVICE'
+  if (score >= 4 || signs) b[`Escalate? pain ${score} ≥ 4 or signs`] = 'RULES'
+  if (deep) b['Deep Check'] = 'CLOUD'
+  if (usualTaken > 0) b[`Usual face -${usualTaken}`] = 'RULES'
+  if (score >= 4) b['Two photos agree'] = 'RULES'
+  return b
 }
 
 /** One result a sample scan can show. */
@@ -195,8 +215,8 @@ export class SampleBrain implements BrainService {
     await this.wait(800)
     trace.push({ step: 'Deep Check', brain: 'CLOUD', millis: 2960 })
     const g = this.current.grimace
-    const counted = beyond(g, UsualFace.of(this.current.cat?.id))
-    const urgent = painScore(counted, this.config.painOffset) >= this.config.grimaceThreshold
+    // As on iOS: the Deep Check judges the raw face, not what is left after the usual face.
+    const urgent = painScore(g, this.config.painOffset) >= this.config.grimaceThreshold
     return {
       urgency: urgent ? 'vet_soon' : 'monitor',
       fgs: { ...g },
@@ -241,7 +261,7 @@ export class SampleStore implements DataStore {
       grimaceTotal: grimaceTotal(g), painScore: analysisPainScore(a), signs: a.quick.signs,
       careNote: a.careNote, deepUrgency: a.deep?.urgency, deepSummary: a.deep?.summary,
       createdAt: Date.now(), grimace: g, check: a.check, usualTaken: analysisUsualTaken(a),
-      brains: Object.fromEntries(a.trace.map((t) => [t.step, t.brain])),
+      brains: brainsMap(a.trace),
     })
     return id
   }
@@ -254,6 +274,9 @@ export class SampleStore implements DataStore {
 
 /** Sample mode starts with Kopi's usual face set, as in the mockup. Only if the owner has not set one. */
 export function seedSampleUsualFaces() {
+  // Once only: an owner who clears Kopi's usual face keeps it cleared.
+  if (storage().get('seeded') === '1') return
+  storage().set('seeded', '1')
   for (const [id, g] of Object.entries(sampleUsualFaces)) {
     if (!UsualFace.of(id)) UsualFace.save(g, id)
   }

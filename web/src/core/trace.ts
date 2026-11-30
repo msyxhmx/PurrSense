@@ -60,7 +60,7 @@ export function traceRows(trace: TraceStep[], ctx: TraceContext): TraceRow[] {
       }
       case 'who': {
         const who = steps.find((t) => t.step.startsWith('Who'))
-        const how = who?.step.includes('single cat') ? 'Your only cat' : who?.step.includes('identify') ? 'Matched by description' : 'Photo match'
+        const how = !who ? 'Same cat as the first photo' : who.step.includes('single cat') ? 'Your only cat' : who.step.includes('identify') ? 'Matched by description' : 'Photo match'
         const whoBrain = who?.brain ?? brain
         rows.push({ key, title: 'Who is it', detail: ctx.catName ? `${how}: ${ctx.catName}` : `${how}: not one of your cats`, brain: whoBrain, millis: whoBrain === 'RULES' ? null : millis })
         break
