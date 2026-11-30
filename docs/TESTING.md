@@ -1,7 +1,8 @@
 <!--
 DRAFT testing instructions for judges. Delete this comment before submitting.
 Placeholders are marked 🔶. Search for 🔶 and resolve each one:
-  🔶 LINKS      - <HOSTED URL>, <APK LINK>, <TESTFLIGHT PUBLIC LINK>, <VIDEO LINK>: none exist yet (plan: docs/JUDGE_ACCESS.md)
+  🔶 LINKS      - <HOSTED URL>, <APK LINK>, <VIDEO LINK>: none exist yet (plan: docs/JUDGE_ACCESS.md)
+  Devpost rules: the submission can't be edited after 30 Nov 2:00 PM PT and later repo commits aren't evaluated, so every link must be final and working before then.
   🔶 ANDROID    - depends on android/ios-parity landing, and on whether we give out an APK
   🔶 WEB        - depends on the web app landing
 The iOS steps were checked against the code on main at 553b03b. Nobody has run this script on a device yet; run it once before submitting.
@@ -70,16 +71,15 @@ What to look for: the score is added up in code; the app asks for a second photo
 
 ## AI access (real scans)
 
-PurrSense protects its Gemini calls with Firebase App Check, so the real AI features only work on genuine devices and our hosted web page. **We do not give out debug tokens, and no keys are needed.** If the AI does not respond for any reason, sample mode and the demo video show the full flow.
+Judges may judge from the text, images and video alone, and the **demo video shows real on-device and cloud runs on every platform** (🔶 [check this is true of the final video]). To try the real AI yourself, there are two ways:
 
-- **Web:** open 🔶 `<HOSTED URL>` in a normal browser (not localhost). Nothing to sign in to. 🔶 [Only once the web app is deployed and reCAPTCHA Enterprise is registered.]
-- **Android:** install the release APK from 🔶 `<APK LINK>` on a **physical phone with Google Play services**. Emulators are not supported by the integrity check. You may need to allow "install unknown apps" for your browser or file manager. 🔶 [Only once the real-phone test has passed; if it fails, say "use the video" here instead.]
-- **iOS:** install **TestFlight** from the App Store on an iPhone, then open 🔶 `<TESTFLIGHT PUBLIC LINK>`. The iOS Simulator cannot run the real AI. 🔶 [Not available until Apple Developer enrollment and Beta App Review are done. Until the link is live, replace this bullet with: "iOS: the TestFlight link will be added here before 10 Dec; until then use Sample data mode and the video."]
-- **Demo video:** 🔶 `<VIDEO LINK>` shows real on-device and cloud AI on real devices.
+- **Web (hosted):** open 🔶 `<HOSTED URL>` in a normal browser (not localhost). Nothing to sign in to. 🔶 [Only once the web app is deployed and App Check is registered for it.]
+- **Android (release APK):** install the APK from 🔶 `<APK LINK>` on a **physical phone with Google Play services**. Emulators are not supported by the integrity check. You may need to allow "install unknown apps" for your browser or file manager. 🔶 [Only once the real-phone test has passed; if it fails, delete this bullet.]
+- **iOS:** run it from source in **sample mode** (steps above), which needs no setup and shows the whole flow with canned results. Real iOS AI runs on a device the team has registered, and is shown in the video. The iOS Simulator cannot run the real AI. We are not providing a TestFlight link.
 
-If the AI is not available, the app shows "That photo could not be read. Check your connection and try again." Sample mode still works on iOS.
+PurrSense protects its Gemini calls with Firebase App Check, so the real AI features only work on genuine devices, our hosted page, or a device whose debug token the team has registered. **We don't publish debug tokens**, and no keys are needed. If the AI does not respond, the app shows "That photo could not be read. Check your connection and try again."
 
-🔶 [Delete every bullet above that isn't true on submission day. Source of the plan: `docs/JUDGE_ACCESS.md` section 7 (branch `docs/judge-access`). Don't promise a platform before its link works.]
+🔶 [Delete any bullet above that isn't true on the submission deadline. Source of the plan: `docs/JUDGE_ACCESS.md` (branch `docs/judge-access`), adjusted for the Devpost rules.]
 
 ### Test script for real scans
 
