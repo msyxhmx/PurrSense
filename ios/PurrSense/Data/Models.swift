@@ -194,7 +194,7 @@ struct Analysis {
 
 struct AppConfig {
     var cloudQuickModel = "gemini-3.5-flash-lite"
-    var cloudDeepModel = "gemini-3.8-flash"
+    var cloudDeepModel = "gemini-3.5-flash-lite"
     var grimaceThreshold = 4
     /// Points added to Gemini's grimace total before the alert check. Was 2 (Sci Rep 2025: Gemini
     /// under-scores pain); 0 since 30 Nov 2026, when +2 made healthy cats read as possible pain

@@ -185,7 +185,7 @@ export interface AppConfig {
 
 export const defaultConfig = (): AppConfig => ({
   cloudQuickModel: 'gemini-3.5-flash-lite',
-  cloudDeepModel: 'gemini-3.8-flash',
+  cloudDeepModel: 'gemini-3.5-flash-lite',
   grimaceThreshold: 4,
   painOffset: 0,
   catIdMinSimilarity: 0.6,

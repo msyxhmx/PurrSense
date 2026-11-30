@@ -14,7 +14,7 @@ object RemoteConfigService {
 
     private val defaults = mapOf(
         "cloud_quick_model" to "gemini-3.5-flash-lite",
-        "cloud_deep_model" to "gemini-3.8-flash",
+        "cloud_deep_model" to "gemini-3.5-flash-lite",
         "grimace_alert_threshold" to 4L, // published FGS analgesia threshold: 4/10
         "gemini_pain_offset" to 0L,      // was 2; healthy cats over-alerted (matches iOS and remoteconfig.template.json)
         "cat_id_min_similarity" to 0.6,  // placeholder: calibrate on real photos of look-alike cats

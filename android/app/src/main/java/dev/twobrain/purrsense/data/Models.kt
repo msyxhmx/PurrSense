@@ -227,7 +227,7 @@ object Limits {
 /** Values tunable from Firebase Remote Config without shipping a new build. */
 data class AppConfig(
     val cloudQuickModel: String = "gemini-3.5-flash-lite",
-    val cloudDeepModel: String = "gemini-3.8-flash",
+    val cloudDeepModel: String = "gemini-3.5-flash-lite",
     val grimaceThreshold: Int = 4,
     /** Points added to Gemini's grimace total before the alert check. 0 since 30 Nov 2026. */
     val painOffset: Int = 0,
