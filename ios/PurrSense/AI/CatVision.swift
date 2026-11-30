@@ -14,20 +14,43 @@ enum CatVision {
         let confidence: Float
     }
 
+    /// Apple's check misses a cat that fills the photo or sits close to its edges. When it finds none, it
+    /// is asked again with a plain margin round the photo. On 16 photos of one kitten that found the 3 it
+    /// had missed, and nothing in 14 photos without a cat. Not tried on dogs or other animals.
     static func detectCat(in image: UIImage) async throws -> Result {
         guard let cg = image.normalized().cgImage else { return Result(isCat: false, crop: image, confidence: 0) }
-        let request = VNRecognizeAnimalsRequest()
-        let handler = VNImageRequestHandler(cgImage: cg, options: [:])
-        try handler.perform([request])
+        for margin in [0, 0.25, 0.5, 1] as [CGFloat] {
+            guard let photo = margin == 0 ? cg : padded(cg, by: margin) else { continue }
+            let request = VNRecognizeAnimalsRequest()
+            useSimulatorCPU(request)
+            try VNImageRequestHandler(cgImage: photo, options: [:]).perform([request])
+            let cats = (request.results ?? []).compactMap { obs -> (VNRecognizedObjectObservation, Float)? in
+                guard let label = obs.labels.first(where: { $0.identifier == VNAnimalIdentifier.cat.rawValue }) else { return nil }
+                return (obs, label.confidence)
+            }
+            guard let (best, conf) = cats.max(by: { $0.1 < $1.1 }), conf > 0.3 else { continue }
+            // Back from the padded photo to the real one.
+            let k = 1 + 2 * margin
+            let box = best.boundingBox
+            let real = CGRect(x: box.minX * k - margin, y: box.minY * k - margin, width: box.width * k, height: box.height * k)
+                .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+            guard !real.isEmpty else { continue }
+            return Result(isCat: true, crop: crop(cg, to: real) ?? image, confidence: conf)
+        }
+        return Result(isCat: false, crop: image, confidence: 0)
+    }
 
-        let cats = (request.results ?? []).compactMap { obs -> (VNRecognizedObjectObservation, Float)? in
-            guard let label = obs.labels.first(where: { $0.identifier == VNAnimalIdentifier.cat.rawValue }) else { return nil }
-            return (obs, label.confidence)
-        }
-        guard let (best, conf) = cats.max(by: { $0.1 < $1.1 }), conf > 0.3 else {
-            return Result(isCat: false, crop: image, confidence: 0)
-        }
-        return Result(isCat: true, crop: crop(cg, to: best.boundingBox) ?? image, confidence: conf)
+    /// The photo, made smaller, in the middle of a grey margin.
+    private static func padded(_ cg: CGImage, by margin: CGFloat) -> CGImage? {
+        let scale = min(1, 1024 / CGFloat(max(cg.width, cg.height)))
+        let w = CGFloat(cg.width) * scale, h = CGFloat(cg.height) * scale
+        guard let c = CGContext(data: nil, width: Int(w * (1 + 2 * margin)), height: Int(h * (1 + 2 * margin)), bitsPerComponent: 8,
+                                bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        c.setFillColor(CGColor(gray: 0.5, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: c.width, height: c.height))
+        c.draw(cg, in: CGRect(x: w * margin, y: h * margin, width: w, height: h))
+        return c.makeImage()
     }
 
     /// On-device image embedding (Apple Vision feature print) used to recognise which registered cat
@@ -38,9 +61,22 @@ enum CatVision {
     static func featurePrint(of image: UIImage) throws -> [Float] {
         guard let cg = image.normalized().cgImage else { return [] }
         let request = VNGenerateImageFeaturePrintRequest()
+        useSimulatorCPU(request)
         try VNImageRequestHandler(cgImage: cg, options: [:]).perform([request])
         guard let obs = request.results?.first, obs.elementType == .float else { return [] }
         return obs.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self).prefix(obs.elementCount)) }
+    }
+
+    /// The iOS Simulator has no Neural Engine, and Vision fails there with "Could not create inference
+    /// context" unless it is told to use the CPU. A phone is not affected.
+    static func useSimulatorCPU(_ request: VNRequest) {
+        #if targetEnvironment(simulator)
+        guard let stages = try? request.supportedComputeStageDevices else { return }
+        for (stage, devices) in stages {
+            let cpu = devices.first { if case .cpu = $0 { true } else { false } }
+            request.setComputeDevice(cpu, for: stage)
+        }
+        #endif
     }
 
     /// Cosine similarity in [-1, 1]; 0 when the vectors can't be compared.

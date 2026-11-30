@@ -92,6 +92,11 @@ struct QuickRead: Decodable {
     var moodConfidence = 0.0
     var fgs = Grimace()
     var signs: [String] = []
+    /// "awake", "asleep", "grooming" or "eating".
+    var state = "awake"
+    /// Something in front of the face, or too blurred to score.
+    var covered = false
+    var blurred = false
     /// On-device embedding of the cat crop; not part of the model's JSON.
     var embedding: [Float] = []
 
@@ -107,9 +112,12 @@ struct QuickRead: Decodable {
         // With no cat the scores mean nothing, so they are skipped.
         if cat, c.contains(.fgs) { fgs = try c.decode(Grimace.self, forKey: .fgs) }
         signs = c.lenientList(.signs)
+        state = ((try? c.decode(String.self, forKey: .state)) ?? "awake").lowercased()
+        covered = c.contains(.covered) && c.lenientFlag(.covered)
+        blurred = c.contains(.blurred) && c.lenientFlag(.blurred)
     }
     enum CodingKeys: String, CodingKey {
-        case cat, appearance, mood, fgs, signs
+        case cat, appearance, mood, fgs, signs, state, covered, blurred
         case faceVisible = "face_visible", moodConfidence = "mood_confidence"
     }
 }
@@ -155,6 +163,13 @@ struct Reading: Identifiable {
     var deepUrgency: String?
     var deepSummary: String?
     var createdAt: Double
+    /// The five scores behind the total.
+    var grimace: Grimace? = nil
+    /// Set on this phone when the photo should not have been scored.
+    var notScored: NotScored? = nil
+    var check: PhotoCheck = .single
+    /// Points taken off for the cat's usual face (see `UsualFace`).
+    var usualTaken = 0
 }
 
 struct Analysis {
@@ -162,20 +177,29 @@ struct Analysis {
     let matchedCat: Cat?
     let careNote: String
     let deep: DeepCheck?
-    let trace: [TraceStep]
+    var trace: [TraceStep]
     let alertThreshold: Int
     let painOffset: Int
+    /// Whether a second photo backs this one, and what the first scored.
+    var check: PhotoCheck = .single
+    var firstScore: Int? = nil
+    /// The cat's usual face, set by its owner; only what goes beyond it counts.
+    var usual: Grimace? = nil
     /// The Deep Check's scores win when it ran.
     var grimace: Grimace { deep?.fgs ?? quick.fgs }
-    var painScore: Int { grimace.painScore(offset: painOffset) }
+    var counted: Grimace { grimace.beyond(usual) }
+    var usualTaken: Int { grimace.total - counted.total }
+    var painScore: Int { counted.painScore(offset: painOffset) }
 }
 
 struct AppConfig {
     var cloudQuickModel = "gemini-3.5-flash-lite"
     var cloudDeepModel = "gemini-3.8-flash"
     var grimaceThreshold = 4
-    /// Points added to Gemini's grimace total before the alert check (interim fix).
-    var painOffset = 2
+    /// Points added to Gemini's grimace total before the alert check. Was 2 (Sci Rep 2025: Gemini
+    /// under-scores pain); 0 since 30 Nov 2026, when +2 made healthy cats read as possible pain
+    /// on 7-67% of photos. Remote Config `gemini_pain_offset` still decides.
+    var painOffset = 0
     /// Minimum cosine similarity for a photo match; below it the cat counts as unknown.
     /// Placeholder: calibrate on real photos of look-alike cats.
     var catIdMinSimilarity = 0.6

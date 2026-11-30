@@ -13,7 +13,7 @@ enum RemoteConfigService {
             "cloud_quick_model": "gemini-3.5-flash-lite" as NSString,
             "cloud_deep_model": "gemini-3.8-flash" as NSString,
             "grimace_alert_threshold": 4 as NSNumber, // published FGS analgesia threshold: 4/10
-            "gemini_pain_offset": 2 as NSNumber,      // Gemini under-scores FGS pain by ~2.4/10 (Sci Rep 2025)
+            "gemini_pain_offset": 0 as NSNumber,      // was 2; healthy cats over-alerted (see AppConfig.painOffset)
             "cat_id_min_similarity": 0.6 as NSNumber, // placeholder: calibrate on look-alike cats
         ])
         _ = try? await rc.fetchAndActivate() // offline: defaults / last activated values
@@ -26,6 +26,12 @@ enum RemoteConfigService {
         if (1...10).contains(t) { c.grimaceThreshold = t }
         let o = rc.configValue(forKey: "gemini_pain_offset").numberValue.intValue
         if (0...5).contains(o) { c.painOffset = o }
+        #if DEBUG
+        // `-painOffset <n>` tries another value without changing Remote Config.
+        if UserDefaults.standard.object(forKey: "painOffset") != nil {
+            c.painOffset = min(max(UserDefaults.standard.integer(forKey: "painOffset"), 0), 5)
+        }
+        #endif
         let s = rc.configValue(forKey: "cat_id_min_similarity").numberValue.doubleValue
         if (0...1).contains(s) { c.catIdMinSimilarity = s }
         return c
@@ -69,7 +75,8 @@ final class Repository {
         return cat
     }
 
-    func saveReading(uid: String, catId: String, analysis a: Analysis) {
+    @discardableResult
+    func saveReading(uid: String, catId: String, analysis a: Analysis) -> String {
         var data: [String: Any] = [
             "mood": a.quick.mood,
             "moodConfidence": a.quick.moodConfidence,
@@ -82,7 +89,7 @@ final class Repository {
             "createdAt": Date().timeIntervalSince1970 * 1000,
         ]
         if let d = a.deep { data["deepUrgency"] = d.urgency; data["deepSummary"] = d.summary }
-        cats(uid).document(catId).collection("readings").addDocument(data: data)
+        return cats(uid).document(catId).collection("readings").addDocument(data: data).documentID
     }
 
     func recentReadings(uid: String, catId: String, limit: Int = 14) async throws -> [Reading] {
@@ -99,7 +106,20 @@ final class Repository {
                         careNote: d["careNote"] as? String ?? "",
                         deepUrgency: d["deepUrgency"] as? String,
                         deepSummary: d["deepSummary"] as? String,
-                        createdAt: d["createdAt"] as? Double ?? 0)
+                        createdAt: d["createdAt"] as? Double ?? 0,
+                        grimace: Self.grimace(d["grimace"]),
+                        check: PhotoCheck(steps: (d["brains"] as? [String: Any]).map { Array($0.keys) } ?? []),
+                        usualTaken: UsualFace.taken(steps: (d["brains"] as? [String: Any]).map { Array($0.keys) } ?? []))
             }
+    }
+
+    /// The five saved scores; nil for a reading that has none.
+    private static func grimace(_ raw: Any?) -> Grimace? {
+        guard let m = raw as? [String: Any], !m.isEmpty else { return nil }
+        func score(_ k: String) -> Int { (m[k] as? NSNumber)?.intValue ?? 0 }
+        var g = Grimace()
+        g.ears = score("ears"); g.eyes = score("eyes"); g.muzzle = score("muzzle")
+        g.whiskers = score("whiskers"); g.head = score("head")
+        return g
     }
 }

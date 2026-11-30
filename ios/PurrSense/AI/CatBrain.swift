@@ -109,10 +109,21 @@ final class CatBrain {
 
     /// Step 3 "Care": owner-friendly explanation, on-device first.
     func careNote(name: String, read: QuickRead, trace: inout [TraceStep]) async throws -> String {
-        let t0 = Date()
-        let (text, brain) = try await hybridText(Prompts.careNote(name: name, read: read, threshold: config.grimaceThreshold, painOffset: config.painOffset))
-        trace.append(TraceStep(step: "Care note", brain: brain, millis: ms(since: t0)))
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prompt = Prompts.careNote(name: name, read: read, threshold: config.grimaceThreshold, painOffset: config.painOffset)
+        let high = read.fgs.painScore(offset: config.painOffset) >= config.grimaceThreshold
+        // Two tries at a note that passes the checks; then, or with no model at all, the facts themselves.
+        for _ in 0..<2 {
+            let t0 = Date()
+            guard let (text, brain) = try? await hybridText(prompt) else { break }
+            try Task.checkCancellation()
+            let note = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if NoteCheck.ok(note, name: name) {
+                trace.append(TraceStep(step: "Care note", brain: brain, millis: ms(since: t0)))
+                return note + NoteCheck.closing(high: high, signs: read.catSigns)
+            }
+        }
+        trace.append(TraceStep(step: "Care note", brain: .rules, millis: 0))
+        return NoteCheck.plain(name: name, high: high, signs: read.catSigns)
     }
 
     /// Rule-based escalation: fully explainable, no model involved. Uses the corrected pain score
@@ -133,7 +144,9 @@ final class CatBrain {
     /// Weekly trend from stored readings: text only, on-device first, works offline.
     func trend(name: String, lines: [String]) async throws -> (String, Brain) {
         let (text, brain) = try await hybridText(Prompts.trend(name: name, lines: lines, threshold: config.grimaceThreshold))
-        return (text.trimmingCharacters(in: .whitespacesAndNewlines), brain)
+        let note = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Nothing made up: without a summary that passes, the chart above speaks for itself.
+        return NoteCheck.ok(note, name: name) ? (note, brain) : (NoteCheck.trend(name: name, lines: lines), .rules)
     }
 
     // MARK: - Helpers

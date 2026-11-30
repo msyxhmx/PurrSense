@@ -7,7 +7,7 @@ enum Prompts {
     static let quickRead = """
     You are a feline behaviour assistant. Look at the cat photo.
     Reply with ONLY one JSON object, no markdown:
-    {"cat":bool,"face_visible":bool,"appearance":"coat colour, pattern, eye colour, marks (max 15 words)",
+    {"cat":bool,"face_visible":bool,"state":"awake|asleep|grooming|eating","covered":bool,"blurred":bool,"appearance":"coat colours, hair length, pattern, marks on face and body (max 15 words). No eye colour, age, sex or breed",
     "mood":"positive|neutral|negative",
     "mood_confidence":0.0-1.0,
     "fgs":{"ears":0-2,"eyes":0-2,"muzzle":0-2,"whiskers":0-2,"head":0-2},
@@ -18,6 +18,9 @@ enum Prompts {
     muzzle: 0 relaxed round, 2 tense elliptical.
     whiskers: 0 loose curved, 2 straight and pulled forward.
     head: 0 above shoulder line, 2 below shoulders or tilted down.
+    face_visible: false unless both eyes and the nose face the camera.
+    state: asleep only if relaxed or curled with closed eyes. covered: true only if bars, wire, a cup or a hand is between the camera and the face. Wire behind the cat does not count.
+    blurred: motion blur or focus makes the eyes or muzzle unreliable.
     Mood: positive = relaxed, content or playful; neutral = calm, alert or sleepy, no clear sign;
     negative = fearful, anxious, irritated or uncomfortable.
     If no cat face is visible set cat/face_visible false and scores 0. Use [] if no signs.
@@ -32,18 +35,22 @@ enum Prompts {
         return s
     }
 
+    /// Facts in words, so the small on-device model has no scores to misread. The result is checked by
+    /// `NoteCheck` before anyone sees it.
     static func careNote(name: String, read: QuickRead, threshold: Int, painOffset: Int) -> String {
         let g = read.fgs
-        let score = g.painScore(offset: painOffset)
-        var s = "Write a warm, plain-English note (max 3 sentences) to the owner of \(name).\n"
-        s += "Mood: \(read.mood) (confidence \(Int(read.moodConfidence * 100))%).\n"
-        s += "Pain score \(score)/10 (ears \(g.ears), eyes \(g.eyes), muzzle \(g.muzzle), whiskers \(g.whiskers), head \(g.head), +\(painOffset) safety margin).\n"
-        if !read.signs.isEmpty { s += "Visible signs: \(read.signs.joined(separator: ", ")).\n" }
-        s += "Explain what the expression suggests and one practical tip.\n"
-        if score >= threshold || !read.signs.isEmpty {
-            s += "The score is at or above the pain threshold of \(threshold): recommend contacting a vet.\n"
-        }
-        s += "Never give a diagnosis or medication advice."
+        let who = name == "your cat" ? "a pet cat" : "a pet cat whose name is \"\(name)\""
+        let call = name == "your cat" ? "your cat" : name
+        var seen: [String] = []
+        if g.ears > 0 { seen.append(g.ears > 1 ? "ears flat and turned out" : "ears slightly apart") }
+        if g.eyes > 0 { seen.append(g.eyes > 1 ? "eyes squeezed" : "eyes partly closed") }
+        if g.muzzle > 0 { seen.append(g.muzzle > 1 ? "a tense muzzle" : "a slightly tense muzzle") }
+        if g.whiskers > 0 { seen.append("straight whiskers") }
+        if g.head > 0 { seen.append("head held low") }
+        var s = "Describe one photo of \(who). \(call) is an animal.\n"
+        s += "Face: \(seen.isEmpty ? "relaxed, nothing unusual" : seen.joined(separator: ", ")).\n"
+        s += "Write one short plain sentence about \(call)'s face, using only these facts. "
+        s += "Start with \(name == "your cat" ? "Your cat" : name). No he, she or it. No advice, cause or illness."
         return s
     }
 
@@ -59,9 +66,10 @@ enum Prompts {
     """
 
     static func trend(name: String, lines: [String], threshold: Int) -> String {
-        var s = "Summarise \(name)'s recent wellbeing for the owner in max 3 sentences.\nReadings (newest first):\n"
+        var s = "These are photo checks of a pet cat whose name is \"\(name)\", newest first. \(name) is an animal.\n"
         for l in lines { s += "- \(l)\n" }
-        s += "Mention any trend in mood or pain score. Suggest a vet visit only if scores are rising or >= \(threshold). No diagnosis."
+        s += "Write one short plain sentence about how \(name)'s pain score changed. 0 is none, 10 is most. "
+        s += "Start with \(name). No he, she or it. No advice, cause or illness."
         return s
     }
 }

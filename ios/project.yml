@@ -13,7 +13,9 @@ targets:
     type: application
     platform: iOS
     scheme: {}   # shared scheme, so xcodebuild -scheme works in CI
-    sources: [PurrSense]
+    sources:
+      - path: PurrSense
+        excludes: ["SamplePhotos/CREDITS.md"]
     resources:
       - path: PurrSense/GoogleService-Info.plist
         optional: true

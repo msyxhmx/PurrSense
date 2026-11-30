@@ -7,6 +7,8 @@ struct PurrSenseApp: App {
     @StateObject private var model = AppModel()
 
     init() {
+        // No GoogleService-Info.plist: run on sample data instead of crashing at launch.
+        guard !AppMode.isSample else { return }
         // Firebase AI Logic requires App Check. The debug provider is accepted for the hackathon:
         // copy "App Check debug token" from the Xcode console into
         // Firebase console > App Check > Apps > Manage debug tokens.
@@ -17,7 +19,7 @@ struct PurrSenseApp: App {
 
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            RootView()
                 .environmentObject(model)
                 .task { await model.start() }
         }

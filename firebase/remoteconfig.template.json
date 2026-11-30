@@ -14,9 +14,9 @@
       "description": "Pain score (0-10) at or above which a Deep Check runs and a vet is suggested"
     },
     "gemini_pain_offset": {
-      "defaultValue": { "value": "2" },
+      "defaultValue": { "value": "0" },
       "valueType": "NUMBER",
-      "description": "Points (0-5) added to Gemini's grimace total before the alert check. Gemini under-scores FGS pain by about 2.4/10 (Sci Rep 2025). Interim fix until a landmark-based scorer replaces Gemini."
+      "description": "Points (0-5) added to Gemini's grimace total before the alert check. Was 2 because Gemini under-scores FGS pain by about 2.4/10 (Sci Rep 2025); set to 0 after +2 made two healthy cats read as possible pain on 33-67% of photos."
     },
     "cat_id_min_similarity": {
       "defaultValue": { "value": "0.6" },
