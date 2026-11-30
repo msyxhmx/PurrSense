@@ -3,7 +3,6 @@ DRAFT testing instructions for judges. Delete this comment before submitting.
 Placeholders are marked 🔶. Search for 🔶 and resolve each one:
   Devpost rules: the submission can't be edited after 30 Nov 2:00 PM PT and later repo commits aren't evaluated, so every link must be final and working before then.
   🔶 APK        - only the release APK and its real-phone test are still open
-  🔶 HOSTED     - the web app is on main but not deployed yet (planned at https://purrsense-19ddf.web.app)
   🔶 VIDEO      - what the final video shows
 The steps were checked against the code on main at 245a85c. Nobody has run this script on a device yet; run it once before submitting.
 -->
@@ -48,7 +47,7 @@ On-device AI needs a Gemini Nano phone (e.g. Pixel 9/10, Galaxy S25+); any other
 
 ### Web
 
-**Hosted:** 🔶 HOSTED [not deployed yet; add the URL here, planned at https://purrsense-19ddf.web.app, or delete this line]. Add `?sample` to the URL for sample mode.
+**Hosted:** https://purrsense-19ddf.web.app. Add `?sample` to the URL for sample mode.
 
 **From source** (sample mode, no setup; needs Node.js and npm):
 
@@ -86,9 +85,9 @@ What to look for: the score is added up in code; the app asks for a second photo
 
 ## AI access (real scans)
 
-Judges may judge from the text, images and video alone. **What we have checked with real AI: Android on an emulator, where the face reading ran in the cloud and cat recognition ran on the device. Nobody on the team has seen Gemini Nano run on any platform yet. iOS is shown in sample mode (canned results, not real AI).** 🔶 VIDEO [The video isn't made yet; reword this to say exactly what it shows.] To try the real AI yourself, there are two ways:
+Judges may judge from the text, images and video alone. **What we have checked with real AI: Android on an emulator, where the face reading ran in the cloud and cat recognition ran on the device, and the hosted web app, where a real cat was added and scanned with the AI in the cloud. Nobody on the team has seen Gemini Nano run on any platform yet. iOS is shown in sample mode (canned results, not real AI).** 🔶 VIDEO [The video isn't made yet; reword this to say exactly what it shows.] To try the real AI yourself, there are two ways:
 
-- **Web (hosted):** open 🔶 HOSTED `<HOSTED URL>` [planned at https://purrsense-19ddf.web.app; only once it is deployed and App Check is registered for it] in a normal browser (not localhost). Nothing to sign in to.
+- **Web (hosted):** open https://purrsense-19ddf.web.app in a normal browser (not localhost). Nothing to sign in to. Most computers run every AI step in the cloud, because Chrome's built-in Gemini Nano needs about 22 GB of free disk; the trace shows where each step ran.
 - **Android (release APK):** install the APK from 🔶 APK `<APK LINK>` [only once the real-phone test has passed; probably none, so delete this bullet if so] on a **physical phone with Google Play services**. Emulators are not supported by the integrity check. You may need to allow "install unknown apps" for your browser or file manager.
 - **iOS:** run it from source in **sample mode** (steps above), which needs no setup and shows the whole flow and design with canned results. Sample mode is not real AI, and real iOS AI is not demonstrated in the video. It only runs on a device the team has registered with an App Check debug token. The iOS Simulator cannot run the real AI. We are not providing a TestFlight link.
 

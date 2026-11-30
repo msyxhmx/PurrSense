@@ -14,7 +14,7 @@ Cats are experts at hiding pain. PurrSense lets any owner snap a photo of their 
 |---|---|---|
 | **iOS** (SwiftUI) | [`ios/`](ios/) | Current. Everything described below is in this app. |
 | **Android** (Kotlin, Compose) | [`android/`](android/) | On `main`, in the same pastel design as iOS with the same rules (see below), plus sample mode. Tried on an emulator only, not on a real phone. Not ported: iOS's on-phone Apple Vision face check and background removal. |
-| **Web** (Vite + React) | [`web/`](web/) | On `main`, with the same rules ported to TypeScript (with Vitest tests), plus sample mode. MediaPipe checks for a cat, crops it and makes the photo embedding in the browser. Not deployed yet: 🔶 HOSTED [add the live URL once Firebase Hosting is deployed; planned at https://purrsense-19ddf.web.app]. |
+| **Web** (Vite + React) | [`web/`](web/) | On `main`, with the same rules ported to TypeScript (with Vitest tests), plus sample mode. MediaPipe checks for a cat, crops it and makes the photo embedding in the browser. Live at **https://purrsense-19ddf.web.app**. |
 
 ## What it does
 
@@ -72,7 +72,7 @@ Cat photos are **never stored in the cloud**. They stay on the phone (on the web
 
 - **Firebase AI Logic**: hybrid inference (`PREFER_ON_DEVICE` on Android and web, `HybridModel(primary: SystemLanguageModel, secondary: Gemini)` on iOS), plus cloud Gemini models
 - **App Check**: required by AI Logic, and **enforced** in our project (see [App Check](#2-app-check-and-debug-tokens)). The web app uses reCAPTCHA Enterprise; its debug provider is used only under `npm run dev`
-- **Hosting**: configured for the web build in `firebase.json` (not deployed yet)
+- **Hosting**: serves the web build at https://purrsense-19ddf.web.app (`firebase.json`)
 - **Authentication**: anonymous sign-in, no account friction
 - **Cloud Firestore**: cats and readings per user, offline cache, security rules
 - **Remote Config**: cloud model names, the alert threshold, the pain offset and the cat-match threshold, changeable without a release
@@ -178,7 +178,7 @@ npm run build    # web/dist, served by Firebase Hosting
 2. For live mode, copy the web app's Firebase config into `web/.env.local` using the names in `web/.env.example`.
 3. Under `npm run dev`, App Check uses the debug provider: register the token from the browser console (see above). The hosted build needs a reCAPTCHA Enterprise key in `VITE_RECAPTCHA_ENTERPRISE_KEY`; the steps are in [`web/README.md`](web/README.md).
 4. On-device notes and trends need a Chrome with the built-in Prompt API (Gemini Nano). Other browsers use the cloud for those steps.
-5. Deploy with `firebase deploy --only hosting` from the repo root. 🔶 HOSTED [not deployed yet; add the live URL here once it is].
+5. Deploy with `firebase deploy --only hosting` from the repo root. The live site is https://purrsense-19ddf.web.app.
 
 ## Known limitations
 
@@ -194,7 +194,7 @@ PurrSense is a screening aid, not a diagnosis. In this build:
 - **iOS on-device AI is text-only.** Apple's on-device model can't read images, so the face reading always goes to the cloud (the cat crop only). On-device notes need an Apple Intelligence iPhone.
 - **Usual face and owner answers stay on one phone.** They are not synced and are lost if the app is deleted.
 - **Android was tried on an emulator only.** On a Medium Phone emulator (API 37, no Gemini Nano) the face reading and care notes ran in the cloud and cat recognition (the MediaPipe embedding) ran on the device. It has not been run on a real phone or on a Gemini Nano phone, so the on-device AI path and the release build with Play Integrity are untested.
-- **The web app is not deployed yet.** Its rules have unit tests, but live mode (real AI through App Check with reCAPTCHA Enterprise) has not been checked on a hosted build, and nobody has seen Gemini Nano in Chrome run its care note or trend.
+- **The hosted web app has had one end-to-end check.** On 30 Nov a real cat was added and scanned on https://purrsense-19ddf.web.app with real AI through App Check (reCAPTCHA Enterprise), running in the cloud. Nobody has seen Gemini Nano in Chrome run its care note or trend.
 - **iOS is compiled in CI and tried in the simulator.** The [iOS build workflow](.github/workflows/ios-build.yml) builds for the simulator with signing turned off. We have not confirmed an end-to-end run on a physical iPhone.
 - **AI needs an App Check token.** See above. Without one, only sample mode works.
 - **The hybrid SDKs are experimental.** The code follows the Firebase docs as of Nov 2026. On-device output is capped at about 256 tokens and the input at about 4k, so prompts are compact.
