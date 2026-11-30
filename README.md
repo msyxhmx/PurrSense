@@ -25,7 +25,7 @@ Take a photo of your cat (or pick one) and PurrSense gives you:
 - **A pain score out of 10** on the **Feline Grimace Scale** (FGS), a published scale vets use. It looks at five facial parts (ears, eyes, muzzle, whiskers, head), each scored 0–2. 4 or more is the published threshold for a vet to check again.
 - **Visible health signs**: eye discharge, squinting, nasal discharge, an unkempt coat.
 - **A care note** in plain words.
-- **A cloud Deep Check** by a larger Gemini model, only when the score is high or signs are visible.
+- **A cloud Deep Check**, only when the score is high or signs are visible: a second, focused cloud pass with its own prompt, on a higher-resolution image (1280 px on the long side instead of 768). It rescores the face, looks for a longer list of signs (third eyelid, drooling, hair loss, swelling, lethargic posture and more) and gives an urgency level. The model is set in Remote Config (`cloud_deep_model`), so a larger one can be switched in without a release.
 - **A weekly trend** per cat, and the **TwoBrain trace**: for every step, whether it ran **On-device**, in the **Cloud**, or by a **Fixed rule**.
 
 ### The safeguards (iOS, Android and web)
@@ -64,7 +64,7 @@ Each step runs where it makes the most sense, and the app shows which brain ran 
 | Who: identify the cat | **On-device** (MediaPipe embedding) | **On-device** (Apple Vision embedding) | **On-device** (MediaPipe embedding, same model as Android) | Image embeddings identify cats better than text descriptions (85–89% vs about 54% in the research) |
 | Care note, trend (text) | **Hybrid**, on-device first | **Hybrid**, on-device first | **Hybrid** (`PREFER_ON_DEVICE`): Gemini Nano in Chrome when available, cloud otherwise | Private and free; checked by code before it is shown |
 | Usual face, two-photo rule, owner questions, care-note check, escalate? | **Fixed rule** | **Fixed rule** | **Fixed rule** | Explainable; the same input always gives the same output |
-| Deep Check (image) | **Cloud** (larger Gemini) | **Cloud** | **Cloud** | Only the rare worrying cases use the stronger, paid model |
+| Deep Check (image) | **Cloud** (focused second pass) | **Cloud** | **Cloud** | Only the rare worrying cases get the extra cloud call and the higher-resolution image |
 
 Cat photos are **never stored in the cloud**. They stay on the phone (on the web, in the browser's own storage); Firestore keeps only structured results (scores, mood, signs, note) and each cat's embedding vector.
 
@@ -190,7 +190,7 @@ PurrSense is a screening aid, not a diagnosis. In this build:
 - **Cat recognition uses general-purpose image models.** They weren't trained to tell individual cats apart. Look-alike cats may be confused, and the 0.6 match threshold (`cat_id_min_similarity`) is a placeholder that hasn't been tuned.
 - **Mood is a rough reading** (positive, neutral, negative only).
 - **Only iOS checks the face before uploading.** iOS stops photos with no usable face on the phone. The web app stops only photos with no cat in them (MediaPipe has no cat-face check) and sends the cat crop. Android has no check and sends the (resized) photo to the cloud whenever Gemini Nano isn't used.
-- **The Deep Check can run out of quota.** It uses `gemini-3.8-flash` (Remote Config `cloud_deep_model`), whose free tier the Android tester reported as 20 requests a day. 🔶 MODEL [another change is choosing a new Deep Check model; update the model name and quota here once it is merged]. It ran out during testing, and the app then shows "Deep Check was not available" with the first reading intact, as designed. A busy day of judging could do the same.
+- **The Deep Check shares a free quota.** It uses `gemini-3.5-flash-lite` (Remote Config `cloud_deep_model`), whose free tier allows 500 requests a day and 15 a minute, shared with the quick read; if a busy day uses it up, the app shows "Deep Check was not available" and keeps the first reading.
 - **iOS on-device AI is text-only.** Apple's on-device model can't read images, so the face reading always goes to the cloud (the cat crop only). On-device notes need an Apple Intelligence iPhone.
 - **Usual face and owner answers stay on one phone.** They are not synced and are lost if the app is deleted.
 - **Android was tried on an emulator only.** On a Medium Phone emulator (API 37, no Gemini Nano) the face reading and care notes ran in the cloud and cat recognition (the MediaPipe embedding) ran on the device. It has not been run on a real phone or on a Gemini Nano phone, so the on-device AI path and the release build with Play Integrity are untested.
