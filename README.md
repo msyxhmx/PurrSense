@@ -1,42 +1,70 @@
 # PurrSense 🐱 — read your cat's face, on-device first
 
-**Team TwoBrain · #BuildHybridAI (Firebase AI Logic Hybrid Inference) · Android + iOS**
+**Team TwoBrain · #BuildHybridAI (Firebase AI Logic Hybrid Inference) · iOS, Android and web**
 
-Cats are experts at hiding pain. PurrSense lets any owner snap a photo and get, in seconds:
+Cats are experts at hiding pain. PurrSense lets any owner snap a photo of their cat and get a plain-English read on how its face looks. It runs on the phone first and uses the cloud only when it has to.
 
-- **Who** it is — recognises which of your registered cats is in the photo, by comparing on-device image embeddings (Apple Vision feature print on iOS, MediaPipe MobileNet-V3 on Android). These are general-purpose models for now; cats registered before this fall back to text descriptions.
-- **Mood** — positive, neutral or negative (the research found no scientific basis for finer cat mood labels; pain comes from the grimace score)
-- **Pain screening** — a score on the **Feline Grimace Scale** (FGS), a published scale vets use to spot pain in cats: 5 facial "action units" (ears, eyes, muzzle, whiskers, head), each scored 0–2, giving a total out of 10. A score of 4 or more is the published threshold for reassessing pain.
-- **Visible health signs** — eye discharge, squinting, nasal discharge, an unkempt coat…
-- **A safety margin on the pain score** — Gemini tends to under-score cat pain (about 2.4/10 low in a 2025 study), so the app adds 2 points (Remote Config `gemini_pain_offset`) before the ≥4 check. This is an interim fix; see [`docs/RESEARCH_HANDOFF.md`](docs/RESEARCH_HANDOFF.md).
-- **A cloud Deep Check** — runs automatically only when the score crosses the threshold
-- **Weekly trend** — a plain-English summary of each cat's history
+> PurrSense is a screening aid, not a veterinary diagnosis. It never names an illness or suggests medicine.
 
-> PurrSense is a screening aid, not a veterinary diagnosis.
+**Judges:** start with [`docs/TESTING.md`](docs/TESTING.md). The iOS app runs with no setup in sample mode.
+
+## Platform status
+
+| Platform | Where | State |
+|---|---|---|
+| **iOS** (SwiftUI) | [`ios/`](ios/) | Current. Everything described below is in this app. |
+| **Android** (Kotlin, Compose) | [`android/`](android/) | On `main` it is still the older Material UI. Porting the iOS rules and design is in progress on the `android/ios-parity` branch. Until that lands, parts of this README describe iOS only; they say so. |
+| **Web** (Vite + React) | `web/` | **In progress.** Being built on the `web/app` branch and not on `main` yet. |
+
+## What it does
+
+Take a photo of your cat (or pick one) and PurrSense gives you:
+
+- **Who** it is. It compares an on-device photo embedding with the embeddings of your registered cats (Apple Vision feature print on iOS, MediaPipe MobileNet-V3 on Android). A cat that matches none shows as "Unknown cat" with an *Add this cat* button.
+- **Mood**: positive, neutral or negative. The research found no scientific basis for finer cat mood labels from a photo.
+- **A pain score out of 10** on the **Feline Grimace Scale** (FGS), a published scale vets use. It looks at five facial parts (ears, eyes, muzzle, whiskers, head), each scored 0–2. 4 or more is the published threshold for a vet to check again.
+- **Visible health signs**: eye discharge, squinting, nasal discharge, an unkempt coat.
+- **A care note** in plain words.
+- **A cloud Deep Check** by a larger Gemini model, only when the score is high or signs are visible.
+- **A weekly trend** per cat, and the **TwoBrain trace**: for every step, whether it ran **On-device**, in the **Cloud**, or by a **Fixed rule**.
+
+### The safeguards (iOS)
+
+A model that guesses is worse than no answer, so the app puts plain rules around it. They live in [`ios/PurrSense/Data/`](ios/PurrSense/Data/) and are ordinary code, not AI.
+
+- **Pain offset 0.** The app used to add a +2 "safety margin" to the model's score, because Gemini tends to score cat pain low (about 2.4/10 low in a 2025 study). That made healthy cats read as possible pain on 7–67% of our own test photos, so the margin is now 0. The Remote Config key `gemini_pain_offset` still exists (default 0) if we need to change it. See *Known limitations*.
+- **Two photos for "possible pain"** ([`PhotoCheck`](ios/PurrSense/Data/PhotoCheck.swift)). One photo can mislead: the same photo has scored 2 and 4 on two runs. A first photo at 4 or more is not called pain. The app asks for a second, different photo (it spots the same photo picked twice). Both must reach 4 for **Possible pain**. If they disagree, the result is **Not confirmed**. If the owner skips the second photo, the first is kept as **Not confirmed**.
+- **Unscorable photos get no score** ([`Scorability`](ios/PurrSense/Data/Scorability.swift)). The FGS only works on an awake cat facing the camera. The app says why instead of making up a number: face not visible, face turned or tilted, looks asleep, grooming or eating, face partly covered, or too blurred. Apple Vision checks the face on the phone first, so a photo with no usable face is never uploaded. The model's own answers (asleep, covered, blurred) are checked in code afterwards.
+- **A cat's usual face** ([`UsualFace`](ios/PurrSense/Data/UsualFace.swift)). Some cats always look sleepy or keep their ears a little apart. The owner can set a cat's usual face on its page, and the score counts only what goes beyond it ("Face 5 − 2 usual face = 3"). It is stored on the phone.
+- **Questions for the owner** ([`OwnerCheck`](ios/PurrSense/Data/OwnerCheck.swift)). When a cat looks unwell, the app asks a few yes/no questions (breathing, collapse, peeing, eating, eyes, nose, vomiting, hiding). Fixed rules turn the answers into one of four outcomes: **Go to a vet now**, **Call your vet today**, **Keep watching**, or **Older photo**. The same answers always give the same advice. A vet has not reviewed these questions.
+- **A check on the care note** ([`NoteCheck`](ios/PurrSense/Data/NoteCheck.swift)). The small on-device model has written letters, invented illnesses, and once took a cat called Latte for a coffee. A note is shown only if it passes the checks. Otherwise the app writes one from the facts. What to do next ("call your vet if it stays") is always added by code, never by the model.
+
+### Sample mode (iOS)
+
+If the iOS app is built without `GoogleService-Info.plist`, or launched with `-sample`, it runs on made-up cats and scripted results, with no network and no AI. A *Sample data* label shows on every screen that uses them. It lets anyone see the whole flow, including the second-photo step, the owner questions and the TwoBrain trace. The photos are free-to-reuse photos of other cats (see [Credits](#credits-and-pre-existing-work)). Sample mode cannot show unscorable photos or real model output.
 
 ## Why hybrid? (the "TwoBrain" design)
 
-Each step runs where it makes the most sense, and the app shows which brain ran each step (the **TwoBrain trace**).
+Each step runs where it makes the most sense, and the app shows which brain ran it.
 
-| Step | Android (Gemini Nano 4) | iOS (Apple Foundation Models) | Why |
+| Step | Android (Gemini Nano) | iOS (Apple Foundation Models) | Why |
 |---|---|---|---|
-| 0. Cat check + crop | — | **On-device** (Apple Vision) | Photos without a cat never leave the phone; only the cat crop is uploaded |
-| 1. See: mood + grimace (image) | **Hybrid**: on-device Nano, falls back to cloud | Cloud (Apple's on-device model is text-only) | Daily check-ins are private, instant, free and work offline on Nano phones |
-| 2. Who: identify the cat (image embedding) | **On-device** (MediaPipe) | **On-device** (Apple Vision) | Image embeddings identify cats far better than text descriptions (85–89% vs ~54% in the research); text matching remains only for cats registered earlier |
-| 3. Care note (text) | **Hybrid**, on-device first | **Hybrid**, on-device first | Private and free |
-| Escalate? | Rule: `FGS + pain offset ≥ threshold or signs` | same | Explainable; the threshold is tuned in Remote Config |
-| 4. Deep Check (image) | **Cloud** (larger Gemini) | **Cloud** | Only the rare worrying cases use the stronger, paid model |
-| Weekly trend (text) | **Hybrid**, on-device first | **Hybrid**, on-device first | Summarising your own history works offline |
+| Cat check + face check | — | **On-device** (Apple Vision) | Photos without a usable face never leave the phone; only the cat crop is uploaded |
+| See: mood + grimace (image) | **Hybrid**: on-device Nano, cloud fallback | **Cloud** (Apple's on-device model is text-only) | On Nano phones the daily check is private, instant, free and works offline |
+| Who: identify the cat | **On-device** (MediaPipe embedding) | **On-device** (Apple Vision embedding) | Image embeddings identify cats better than text descriptions (85–89% vs about 54% in the research) |
+| Care note, trend (text) | **Hybrid**, on-device first | **Hybrid**, on-device first | Private and free; checked by code before it is shown (iOS) |
+| Usual face, two-photo rule, owner questions, escalate? | — (landing with the parity port) | **Fixed rule** | Explainable; the same input always gives the same output |
+| Deep Check (image) | **Cloud** (larger Gemini) | **Cloud** | Only the rare worrying cases use the stronger, paid model |
 
-The photo itself is **never stored** in the cloud. Firestore keeps only the structured results.
+Cat photos are **never stored in the cloud**. On iOS they stay on the phone; Firestore keeps only structured results (scores, mood, signs, note) and each cat's embedding vector.
 
 ## Firebase products used
 
-- **Firebase AI Logic** — hybrid inference (`PREFER_ON_DEVICE` on Android, `HybridModel(primary: SystemLanguageModel, secondary: Gemini)` on iOS), plus cloud Gemini models
-- **App Check** — required by AI Logic (debug provider for the hackathon)
-- **Authentication** — anonymous sign-in, no account friction
-- **Cloud Firestore** — cats and readings per user, offline cache, security rules
-- **Remote Config** — cloud model names and the grimace alert threshold, changeable without a release
+- **Firebase AI Logic**: hybrid inference (`PREFER_ON_DEVICE` on Android, `HybridModel(primary: SystemLanguageModel, secondary: Gemini)` on iOS), plus cloud Gemini models
+- **App Check**: required by AI Logic, and **enforced** in our project (see [App Check](#app-check-and-debug-tokens))
+- **Authentication**: anonymous sign-in, no account friction
+- **Cloud Firestore**: cats and readings per user, offline cache, security rules
+- **Remote Config**: cloud model names, the alert threshold, the pain offset and the cat-match threshold, changeable without a release
 
 All Firebase AI Logic calls are in one file per platform:
 - Android: [`android/app/src/main/java/dev/twobrain/purrsense/ai/CatBrain.kt`](android/app/src/main/java/dev/twobrain/purrsense/ai/CatBrain.kt)
@@ -47,77 +75,108 @@ All Firebase AI Logic calls are in one file per platform:
 ```
 android/            Kotlin + Jetpack Compose app
 ios/                SwiftUI app (XcodeGen project.yml)
+web/                Vite + React web app (in progress, branch web/app)
 firebase/           Firestore rules (+ rules-test/), Remote Config template
 firebase.json       Firebase CLI config (deploy rules + remote config)
-docs/PROPOSAL.md    Project proposal
+docs/TESTING.md     How judges can try the app
 docs/DEVPOST_STORY.md  Devpost "About the project" draft
+docs/PROPOSAL.md    Original proposal (early plan; the app has moved on)
+docs/RESEARCH_HANDOFF.md  Research on better models
 docs/file-map.html  Which files are frontend / backend and what each one does
 ```
 
-**File map:** [view the page](https://claude.ai/artifact/MYvr2zXZ4uxw92WThxmr71) (source: [`docs/file-map.html`](docs/file-map.html)). There is no backend server: the backend is Firebase, configured by `firebase/` and `firebase.json`. Each app has a client logic layer (`ai/`, `data/`) and a UI layer (`ui/` on Android, `Views/` on iOS).
-
-> **Frontend design is not finalised.** The current screens are a first working version. Aqil and Ilham will do more research on the frontend design before it is settled, so expect `ui/` and `Views/` to change.
+There is no backend server: the backend is Firebase, configured by `firebase/` and `firebase.json`. Each app has a client logic layer (`ai/`, `data/`) and a UI layer (`ui/` on Android, `Views/` on iOS).
 
 ## Setup
 
-### 1. Firebase project
+### 1. Firebase project (the Firebase owner, once)
 
-One person on the team (the Firebase owner) sets up the project once. Everyone else only does the per-phone steps in **Everyone who runs the app** below.
-
-**Firebase owner, once:**
 1. Create a Firebase project and open **AI Logic** → enable the **Gemini Developer API** (the apps use the Developer API backend, not Vertex AI).
 2. Add an **Android app** (`dev.twobrain.purrsense`) and an **iOS app** (`dev.twobrain.purrsense`).
 3. Enable **Authentication → Sign-in method → Anonymous**.
-4. Create a **Firestore** database (Native mode, **Standard** edition, pick a region near your users; the region can't be changed later). Start in *production mode*: step 6 deploys the real rules.
-5. **App Check:** register both apps (Play Integrity for Android, App Attest for iOS) so you can add debug tokens later. AI Logic calls need App Check. Leave enforcement **off** until everyone's debug tokens are added, or every request is rejected.
-6. Deploy the Firestore rules and the Remote Config template from `firebase/`. The project ID (`purrsense-19ddf`) is already set in `.firebaserc`:
+4. Create a **Firestore** database (Native mode, **Standard** edition, a region near your users; it can't be changed later). Start in *production mode*: the next step deploys the real rules.
+5. Deploy the Firestore rules and the Remote Config template from `firebase/`. The project ID (`purrsense-19ddf`) is already set in `.firebaserc`:
    ```bash
    npm i -g firebase-tools && firebase login
    firebase deploy --only firestore:rules,remoteconfig
    ```
-7. Optional: test the Firestore rules locally (needs Java 21+). This starts the emulator and checks that users can only reach their own data:
+6. Optional: test the Firestore rules locally (needs Java 21+). It starts the emulator and checks that users can only reach their own data:
    ```bash
    cd firebase/rules-test && npm install && npm test
    ```
-8. Add teammates under **Project settings → Users and permissions** so they can open the console.
-9. Share `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) with the team.
+7. Add teammates under **Project settings → Users and permissions**, and share `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) with them. These files are not in the repo.
 
-**Everyone who runs the app on a phone:**
-1. Put the shared config file in place, as in the Android and iOS steps below.
-2. Run the app once and copy the App Check debug token from logcat or the Xcode console.
-3. Add it in **Firebase console → App Check → Manage debug tokens**, or send it to the Firebase owner. Every device and every fresh install has its own token; until it is added, AI calls fail on that device.
+### 2. App Check and debug tokens
 
-Teammates who only work on docs or research don't need any Firebase setup.
+Firebase AI Logic's App Check is **enforced** for our project and has no off switch. A request without a valid App Check token is rejected, so **every device and every fresh install needs its own debug token registered** before its AI calls work. Without one, scans fail with an error.
 
-### 2. Android
-1. Put `google-services.json` in `android/app/`.
-2. Open `android/` in Android Studio and run on a device. For on-device inference, use a Gemini Nano–capable phone (e.g. Pixel 9/10, Galaxy S25+; see the [ML Kit device list](https://developers.google.com/ml-kit/genai#prompt-device)). Any other device uses the cloud automatically.
-3. Copy the App Check debug secret from logcat ("Enter this debug secret into the allow list…") into **Firebase console → App Check → Manage debug tokens**.
-4. If the home screen says *DOWNLOADABLE*, tap **Download** to fetch Gemini Nano.
+To register a token:
+
+1. Run the app once with `google-services.json` / `GoogleService-Info.plist` in place.
+2. Android: in Logcat, look for `Firebase App Check debug token: <token>` (a failed request also logs `Failed to exchange debug token (<token>)`). iOS: look in the Xcode console for the line with "App Check debug token".
+3. Open **Firebase console → App Check → Apps →** your app **→ Manage debug tokens** and add it.
+
+Treat tokens like passwords: don't paste them in issues, chat or the repo. A debug token only works as long as it stays in the allow list, so remove ones you no longer need.
+
+Judges do not have a registered token. How they get AI access is in [`docs/TESTING.md`](docs/TESTING.md).
 
 ### 3. iOS
-1. `brew install xcodegen && cd ios && xcodegen` (generates `PurrSense.xcodeproj`).
-2. Add `GoogleService-Info.plist` to `ios/PurrSense/`, then re-run `xcodegen`.
-3. Run on a device with **Apple Intelligence enabled** for on-device text. Other devices fall back to the cloud.
-4. Copy "App Check debug token" from the Xcode console into the Firebase console as above.
 
-## Status / known gaps (hackathon build)
-- The hybrid SDKs are **experimental**. The code follows the Firebase docs as of Nov 2026. The iOS docs show two spellings of the hybrid session API; the alternative is noted in `CatBrain.swift`.
-- On-device output is capped at ~256 tokens and the input at ~4k, so prompts are compact. If the model's JSON can't be read, the app retries once (Android in the cloud, iOS with the same model), then tells the user to try again.
-- First launch needs a connection (anonymous sign-in + Remote Config). After that, Firestore's offline cache lets on-device scans and history work offline.
+Needs Xcode 26 and iOS 26 (Apple Foundation Models require it).
+
+1. `brew install xcodegen && cd ios && xcodegen` (generates `PurrSense.xcodeproj`).
+2. Open the project and run on a simulator or an iPhone. **With no config file it starts in sample mode.**
+3. For real scans, add `GoogleService-Info.plist` to `ios/PurrSense/`, re-run `xcodegen`, run the app and register its debug token (see above).
+4. On-device notes and trends need an iPhone with **Apple Intelligence** enabled. Other devices use the cloud for those steps.
+
+### 4. Android
+
+Needs **Java 21** to build. Android Studio's bundled Java 25 breaks Gradle 8.14 (the version in the wrapper). Point Gradle at a JDK 21, for example with Homebrew on a Mac:
+
+```bash
+brew install openjdk@21
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+cd android && ./gradlew assembleDebug
+```
+
+In Android Studio, set **Settings → Build Tools → Gradle → Gradle JDK** to 21.
+
+1. Put `google-services.json` in `android/app/`.
+2. Open `android/` in Android Studio and run on a device. For on-device inference use a Gemini Nano–capable phone (e.g. Pixel 9/10, Galaxy S25+; see the [ML Kit device list](https://developers.google.com/ml-kit/genai#prompt-device)). Any other device uses the cloud automatically.
+3. Register the App Check debug token (see above).
+4. If the home screen says *DOWNLOADABLE*, tap **Download** to fetch Gemini Nano.
+
+### 5. Web
+
+In progress on the `web/app` branch. Setup steps will go here when it lands.
 
 ## Known limitations
 
 PurrSense is a screening aid, not a diagnosis. In this build:
 
-- **Gemini still scores pain.** Gemini under-scores the Feline Grimace Scale by about 2.4 points out of 10 (Sci Rep 2025), so the app adds 2 points before the alert check. That is a correction for an average error, not a fix: an individual cat can still be scored too high or too low.
+- **Gemini still scores pain from the photo.** The score comes from a general-purpose model, not one trained on cat faces. A 2025 study found Gemini scored cat pain about 2.4 points low out of 10. We removed the +2 correction because it made healthy cats read as possible pain, so with offset 0 a cat in mild pain can be scored too low. The two-photo rule cuts false alarms; it does not fix misses.
 - **Nothing has been checked against vets.** No pain score or mood from this app has been compared with scores from vets on owner-taken photos. Published accuracy for automated grimace scoring is 66–78% on cats the model hasn't seen before.
+- **The safeguards were tuned on very few photos.** The face check's limits come from 16 photos of one kitten, and the "healthy cats over-alert" numbers come from a handful of cats. The owner questions follow general veterinary advice but a vet has not reviewed them.
 - **Cat recognition uses general-purpose image models.** They weren't trained to tell individual cats apart. Look-alike cats may be confused, and the 0.6 match threshold (`cat_id_min_similarity`) is a placeholder that hasn't been tuned.
-- **Mood is a rough reading.** It is positive, neutral or negative only, because there is no scientific basis for finer cat mood labels from a photo.
-- **Android has no on-device cat check yet.** iOS crops the cat on the phone before anything is uploaded. Android sends the whole photo when it falls back to the cloud.
-- **iOS is compiled in CI but not tested on a phone.** The [iOS build workflow](.github/workflows/ios-build.yml) builds for the simulator with signing turned off.
+- **Mood is a rough reading** (positive, neutral, negative only).
+- **iOS on-device AI is text-only.** Apple's on-device model can't read images, so the face reading always goes to the cloud (the cat crop only). On-device notes need an Apple Intelligence iPhone.
+- **Usual face and owner answers stay on one phone.** They are not synced and are lost if the app is deleted.
+- **Android is not at parity yet.** On `main` it has none of the safeguards above, still defaults to the +2 offset, has no on-device cat check, and sends the whole photo to the cloud when it falls back. The port is in progress (`android/ios-parity`).
+- **The web app is not finished** and is not on `main`.
+- **iOS is compiled in CI and tried in the simulator.** The [iOS build workflow](.github/workflows/ios-build.yml) builds for the simulator with signing turned off. We have not confirmed an end-to-end run on a physical iPhone.
+- **AI needs an App Check token.** See above. Without one, only sample mode works.
+- **The hybrid SDKs are experimental.** The code follows the Firebase docs as of Nov 2026. On-device output is capped at about 256 tokens and the input at about 4k, so prompts are compact.
+- **First launch needs a connection** (anonymous sign-in and Remote Config). After that Firestore's offline cache lets on-device steps and history work offline.
 
 The plan to replace Gemini as the scorer with on-device models is in [`docs/RESEARCH_HANDOFF.md`](docs/RESEARCH_HANDOFF.md).
 
+## Credits and pre-existing work
+
+- **Bundled model:** `android/app/src/main/assets/mobilenet_v3_small.tflite` is a MobileNet-V3 Small image embedder used through Google's **MediaPipe** Image Embedder (Apache-2.0). It was not trained by us. It is a general-purpose model, used for cat recognition on Android.
+- **Libraries and services:** Firebase SDKs, MediaPipe Tasks (Android), Apple Vision and Foundation Models (iOS), and Google Gemini through Firebase AI Logic.
+- **Feline Grimace Scale:** Evangelista et al., *Scientific Reports*, 2019. The Learn tab's face is our own drawing.
+- **Sample photos:** four free-to-reuse photos from Wikimedia Commons (CC0 or public domain), used only in sample mode. Sources and authors are in [`ios/PurrSense/SamplePhotos/CREDITS.md`](ios/PurrSense/SamplePhotos/CREDITS.md). The cats named in sample mode and their readings are made up.
+
 ## License
+
 [Apache 2.0](LICENSE)

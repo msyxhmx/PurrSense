@@ -1,5 +1,7 @@
 # PurrSense: Project Proposal (draft v1)
 
+> **Early plan, written before the build.** The app has moved on: it now uses 3 moods (not 8), photo embeddings to tell cats apart, and extra safeguards around the pain score. For what the app does today, see the [README](../README.md) and [`DEVPOST_STORY.md`](DEVPOST_STORY.md).
+
 **Team:** TwoBrain
 **Hackathon:** #BuildHybridAI (Firebase AI Logic Hybrid Inference)
 **Platforms:** Android (Gemini Nano 4) + iOS (Apple Foundation Models). Multi-platform, for Grand Prize consideration.
