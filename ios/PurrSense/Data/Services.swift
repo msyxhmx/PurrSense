@@ -30,7 +30,8 @@ extension Repository: DataStore {}
 enum AppMode {
     /// Without GoogleService-Info.plist, Firebase cannot start, so the app runs on sample data and says so.
     /// `-sample` as a launch argument does the same with Firebase present.
-    static let isSample: Bool = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") == nil
+    /// Settings' "Try sample data" also turns it on, until the app is opened again.
+    static var isSample: Bool = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") == nil
         || ProcessInfo.processInfo.arguments.contains("-sample")
 }
 

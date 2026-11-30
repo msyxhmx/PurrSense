@@ -31,10 +31,18 @@ struct SettingsView: View {
                         row("list.bullet.rectangle", "Readings", "Saved to your own account")
                     }
                     .cardGround()
+                    if !model.isSample {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Button("Try sample data") { model.useSampleData(); dismiss() }.buttonStyle(QuietButtonStyle())
+                            Text("Made-up cats and readings, to look around without scanning. Open the app again to go back.")
+                                .font(.footnote).foregroundStyle(Theme.ink3)
+                        }
+                    }
                     if model.isSample {
                         VStack(alignment: .leading, spacing: 8) {
                             SampleNote()
-                            Text("These cats and readings are made up, because this build has no Firebase config. The photos are other cats, free to reuse, from Wikimedia Commons.")
+                            // Sample mode also starts with `-sample` when the Firebase config is present, so no reason is given.
+                            Text("These cats and readings are made up. The photos are other cats, free to reuse, from Wikimedia Commons.")
                                 .font(.subheadline).foregroundStyle(Theme.ink2)
                         }
                     }

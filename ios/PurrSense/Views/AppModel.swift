@@ -72,8 +72,8 @@ final class AppModel: ObservableObject {
     private var afterAsking: (phase: ScanPhase, readingIds: [String], pain: Bool)?
     @Published var draft: CatDraft?
 
-    let isSample = AppMode.isSample
-    private let store: DataStore
+    @Published private(set) var isSample = AppMode.isSample
+    private var store: DataStore
     private var brain: BrainService?
     private(set) var config = AppConfig()
     private var uid = ""
@@ -130,6 +130,32 @@ final class AppModel: ObservableObject {
             print("Start failed:", error) // the screen says it plainly; the console keeps the cause
             startProblem = "PurrSense could not connect. The first start needs the internet."
         }
+    }
+
+    /// Settings' "Try sample data": the made-up cats, for anyone who can't scan a real one (no cat,
+    /// no Firebase access). Nothing real is touched, and opening the app again goes back to it.
+    func useSampleData() {
+        guard !isSample else { return }
+        scanTask?.cancel()
+        draftTask?.cancel()
+        scanning = false
+        draft = nil
+        first = nil
+        afterAsking = nil
+        triage = nil
+        AppMode.isSample = true
+        isSample = true
+        store = SampleStore()
+        config = AppConfig()
+        ready = false
+        readingsLoaded = false
+        cats = []
+        readings = [:]
+        trends = [:]
+        trendFailed = []
+        homePath = []
+        tab = .home
+        Task { await start() }
     }
 
     func loadReadings() async {
