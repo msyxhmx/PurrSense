@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -31,6 +32,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        // Debug builds only: `adb shell am start -n dev.twobrain.purrsense/.MainActivity --ei painOffset 2`
+        // tries another pain offset without changing Remote Config (iOS: `-painOffset <n>`).
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 && intent.hasExtra("painOffset")) {
+            dev.twobrain.purrsense.data.RemoteConfigService.debugPainOffset = intent.getIntExtra("painOffset", 0).coerceIn(0, 5)
+        }
         setContent {
             PurrSenseRoot(
                 vm = vm,

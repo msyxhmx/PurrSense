@@ -72,7 +72,7 @@ object ModelJson {
     }
 
     private val SCORE_KEYS = setOf("ears", "eyes", "muzzle", "whiskers", "head")
-    private val FLAG_KEYS = setOf("cat", "face_visible")
+    private val FLAG_KEYS = setOf("cat", "face_visible", "covered", "blurred")
     private val LIST_KEYS = setOf("signs", "findings")
     private val NONE_WORDS = setOf("", "none", "no", "n/a", "na", "null", "[]")
 
