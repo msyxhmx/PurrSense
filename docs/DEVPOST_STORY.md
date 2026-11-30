@@ -4,7 +4,6 @@ DRAFT for the Devpost "About the project" box. Delete this comment block before 
 Things still to settle before submitting. Each one is marked in the text with 🔶:
   🔶 ANDROID  - details that depend on the android/ios-parity branch landing
   🔶 WEB      - details that depend on the web app landing
-  🔶 LEARN    - "What we learned" needs the team's own words (not written for you)
   🔶 VIDEO    - the video link and what it shows
 Search for 🔶 and remove every marker (and the bracketed note) once it is settled.
 Facts here were checked against the code on main at 553b03b (iOS) on 30 Nov 2026.
@@ -57,7 +56,7 @@ The part we are proudest of is what the app refuses to do. A model that guesses 
 - **Our own safety margin backfired.** Research says Gemini scores cat pain low, so we first added 2 points to every score. Testing showed healthy cats were flagged as possible pain on 7–67% of photos. We removed the margin (it is now 0) and added the two-photo rule and the cat's usual face instead. The honest result: fewer false alarms, but the model can still miss mild pain.
 - **Small models misbehave.** On-device requests are capped around 4k tokens, and the model sometimes breaks the JSON format or writes nonsense. We added a lenient parser, an automatic retry and the note check.
 - **Responsible health claims.** We framed PurrSense as screening, not diagnosis: score added up in code, "no score" when a photo can't be scored, and a clear "contact your vet" path.
-- **App Check and a public judging period.** Firebase AI Logic requires App Check and our project enforces it, so each device needs a registered debug token for AI calls. For judges we made an **iOS sample mode** that runs with no setup and no network. 🔶 VIDEO [Add one line on how judges get real AI access, from `docs/TESTING.md` "AI access".]
+- **App Check and a public judging period.** Firebase AI Logic requires App Check and our project enforces it, so a judge's device can't use a debug token (and we never hand those out, because anyone holding one can call our project). Instead each platform uses real attestation: reCAPTCHA Enterprise on the web, Play Integrity on a release Android APK, and App Attest through TestFlight on iOS. Meanwhile an **iOS sample mode** runs with no setup and no network, and the video shows real AI calls. 🔶 VIDEO [Check this is still true on submission day: it depends on the hosted URL, the APK link and the TestFlight link being live. Edit to match what judges can really do.]
 
 ## Accomplishments that we're proud of
 
@@ -76,15 +75,19 @@ The part we are proudest of is what the app refuses to do. A model that guesses 
 
 ## What we learned
 
-🔶 LEARN [PLACEHOLDER. Not written on purpose: this section should be the team's own words. Prompts to answer in a few lines each:
-1. What surprised you most about running AI on the phone versus in the cloud?
-2. Which model mistake changed your design the most (the +2 margin, the coffee note, the same photo scoring 2 and 4)?
-3. What would you tell another team building a health-related app with AI?
-4. What was it like building one product on three platforms with four people?]
+<!-- Expanded from Ilham's four short answers ("the result is different"; "yes"; "use a scored dataset"; "challenging yet rewarding") using the repo's git history, docs and code. Read it over and edit it in the team's own words before pasting. -->
+
+- **The same step gives a different result on the phone than in the cloud.** The small on-device model is not a smaller copy of the cloud one. It is capped at about 4k tokens in and 256 out, it sometimes breaks the JSON format, and it wrote letters, invented illnesses and took a cat called Latte for a coffee. Apple's on-device model can't read images at all, so the face reading always goes to the cloud on iOS. With hybrid inference one feature can come from either brain, so we couldn't treat them as interchangeable. That is why the TwoBrain trace says which one ran, and why a care note is checked before it is shown.
+- **Every model mistake changed our design, and the fix was a rule, not a better prompt.** Three of them:
+  - *The +2 safety margin.* Research said Gemini scores cat pain low, so we added 2 points. On our test cat Laila, who is healthy, that ended 42% of two-photo scans as possible pain. At 0 it was 19%, and 9% once her usual face was set. So the offset is now 0 and the cat's usual face is a rule.
+  - *One photo scoring 2 and then 4.* The same photo gave different scores on different runs. So "possible pain" now needs two different photos that both reach 4 (`PhotoCheck`).
+  - *The Latte-as-coffee note.* A care note is now shown only if it passes `NoteCheck`; otherwise the app writes one from the facts, and "what to do next" is always added by code.
+- **A health tool needs a scored dataset.** We have no photos scored by vets. We tried the app on two real cats, which is not a validation. The research we read says the same: the headline 95.5% accuracy for automated grimace scoring was tested on 100 images where a cat could appear in both training and test data, and studies on unseen cats get 66–78%. Cat recognition has the same gap: our match threshold is a placeholder because we have no look-alike cats to tune it on. Next time we would start from a vet-scored, properly licensed dataset, not from prompting a general model. That is the first item under *What's next*.
+- **Building one product on three platforms was challenging, and rewarding.** The iOS rebuild landed first and Android and web followed, so the platforms are not yet at the same stage, and parts of this write-up say so. Keeping the rules the same in Swift and Kotlin meant writing them down plainly, which also made them easier to explain here.
 
 ## What's next for PurrSense
 
-- Replace Gemini as the pain scorer with small on-device models trained for cat faces, once vet-scored photos and a licence-clean dataset exist (our research is in the repo)
+- Replace Gemini as the pain scorer with small on-device models trained for cat faces. This needs a **vet-scored photo dataset with a clear licence**. Our research (in the repo) found the good cat-face datasets are non-commercial or unlicensed, and that the group behind the Feline Grimace Scale holds scored images available on request
 - Check the scores against vets on owner-taken photos, which we have not done yet
 - Better recognition for look-alike cats, with a tuned match threshold
 - Live camera scanning and daily reminders
