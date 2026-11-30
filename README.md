@@ -161,8 +161,8 @@ PurrSense is a screening aid, not a diagnosis. In this build:
 - **Mood is a rough reading** (positive, neutral, negative only).
 - **iOS on-device AI is text-only.** Apple's on-device model can't read images, so the face reading always goes to the cloud (the cat crop only). On-device notes need an Apple Intelligence iPhone.
 - **Usual face and owner answers stay on one phone.** They are not synced and are lost if the app is deleted.
-- **Android is not at parity yet.** On `main` it has none of the safeguards above, still defaults to the +2 offset, has no on-device cat check, and sends the whole photo to the cloud when it falls back. The port is in progress (`android/ios-parity`).
-- **The web app is not finished** and is not on `main`.
+- **Android has no on-device cat check yet.** Android now has the same safeguards and offset (0) as iOS, but it has no on-device cat detector or crop, so it sends the whole photo when it falls back to the cloud. The face check before upload (`FaceCheck` on iOS) is iOS-only too; Android relies on the model's own flags.
+- **The web app is not deployed yet.** It is on `main` (`web/`); Firebase Hosting is configured but `firebase deploy --only hosting` has not been run. See [`web/README.md`](web/README.md).
 - **iOS is compiled in CI and tried in the simulator.** The [iOS build workflow](.github/workflows/ios-build.yml) builds for the simulator with signing turned off. We have not confirmed an end-to-end run on a physical iPhone.
 - **AI needs an App Check token.** See above. Without one, only sample mode works.
 - **The hybrid SDKs are experimental.** The code follows the Firebase docs as of Nov 2026. On-device output is capped at about 256 tokens and the input at about 4k, so prompts are compact.
